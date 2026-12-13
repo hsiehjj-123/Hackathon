@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Community reporting · ElderCare Connect{% endblock %}
+
+{% block content %}
+<div class="page-heading mb-4">
+  <h1 class="h3 mb-1">Report a neighbour in need</h1>
+  <p class="text-muted mb-0">
+    {% if mode == 'user' %}
+    You are in user mode. Submit a welfare report and Qwen AI will triage it for the coordinator team.
+    {% else %}
+    This is the community reporting page. Use the User switch in the sidebar for the simplified reporter view.
+    {% endif %}
+  </p>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-body p-4 p-lg-5 d-flex flex-column align-items-start">
+        <span class="user-hero-icon mb-3"><i class="bi bi-plus-circle"></i></span>
+        <h2 class="h4 mb-2">Log a report or register an elderly resident</h2>
+        <p class="text-muted mb-4">Share what you observed, or register an elderly resident so future reports at the same address build a shared profile for coordinators.</p>
+        <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-primary btn-lg" href="{{ url_for('report_form') }}">
+            <i class="bi bi-plus-circle me-1"></i>Log New Report
+          </a>
+          <a class="btn btn-outline-secondary btn-lg" href="{{ url_for('register_elderly') }}">
+            <i class="bi bi-person-plus me-1"></i>Register an Elderly
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="detail-label mb-2">What happens next</div>
+        <ol class="small text-muted ps-3 mb-0">
+          <li class="mb-1">Qwen AI extracts the key signals and urgency.</li>
+          <li class="mb-1">Reports create or update the elderly's profile automatically.</li>
+          <li class="mb-1">Possible emergencies trigger an immediate 995 warning.</li>
+          <li>Coordinators review the report and arrange follow-up.</li>
+        </ol>
+      </div>
+    </div>
+    {% if mode == 'user' %}
+    <div class="card">
+      <div class="card-body">
+        <div class="detail-label mb-2">Need admin tools?</div>
+        <p class="small text-muted mb-0">Use the Admin switch in the sidebar to review reports, active cases and settings.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

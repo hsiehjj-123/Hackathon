@@ -1,0 +1,27 @@
+{% macro status_badge(status) -%}
+  <span class="badge {{ status_badges.get(status, 'text-bg-secondary') }}">{{ status }}</span>
+{%- endmacro %}
+
+{% macro urgency_badge(score) -%}
+  {%- set meta = urgency_meta(score) -%}
+  <span class="badge {{ meta.badge }}">{{ score }}/10</span>
+{%- endmacro %}
+
+{% macro signal_chips(concerns, limit=3) -%}
+  {%- for concern in (concerns or [])[:limit] -%}
+    <span class="badge signal-badge">{{ concern }}</span>
+  {%- endfor -%}
+{%- endmacro %}
+
+{% macro status_actions(report) -%}
+  {%- if report.status == 'Pending Review' -%}
+    <div class="d-flex gap-1">
+      <button class="btn btn-sm btn-outline-primary" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Assigned">Assign</button>
+      <button class="btn btn-sm btn-outline-success" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Resolved">Resolve</button>
+    </div>
+  {%- elif report.status == 'Assigned' -%}
+    <div class="d-flex gap-1">
+      <button class="btn btn-sm btn-outline-success" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Resolved">Resolve</button>
+    </div>
+  {%- endif -%}
+{%- endmacro %}

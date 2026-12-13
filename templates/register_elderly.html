@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Register an elderly · ElderCare Connect{% endblock %}
+
+{% block content %}
+<nav class="small text-muted mb-2" aria-label="Breadcrumb">
+  <a class="text-reset text-decoration-none" href="{{ url_for('user_home') }}">Home</a>
+  <i class="bi bi-chevron-right mx-1"></i>
+  <span>Register an elderly</span>
+</nav>
+
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Register an elderly resident</h1>
+    <p class="text-muted mb-0">Create a profile so coordinators have the full picture and future reports can be matched to it.</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('user_home') }}">
+    <i class="bi bi-arrow-left me-1"></i>Back
+  </a>
+</div>
+
+{% if created_profile %}
+<div class="alert alert-success" role="status">
+  <i class="bi bi-check-circle me-1"></i>
+  Profile created for <strong>{{ created_profile.name }}</strong> at {{ created_profile.address }}.
+  Future reports at this address will be added to this profile automatically.
+</div>
+{% elif updated_profile %}
+<div class="alert alert-info" role="status">
+  <i class="bi bi-info-circle me-1"></i>
+  A profile already exists for <strong>{{ updated_profile.name }}</strong> at {{ updated_profile.address }}.
+  Your situation notes were added to it.
+</div>
+{% endif %}
+
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card">
+      <div class="card-body p-4">
+        <form method="POST" action="{{ url_for('register_elderly') }}">
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="name" class="form-label">Resident's name</label>
+              <input type="text" class="form-control" id="name" name="name" maxlength="100"
+                     value="{{ request.form.get('name', '') }}" placeholder="e.g. Mr. Tan Ah Kow" required>
+            </div>
+            <div class="col-12">
+              <label for="address" class="form-label">Resident's address</label>
+              <input type="text" class="form-control" id="address" name="address" maxlength="200"
+                     value="{{ request.form.get('address', '') }}" placeholder="e.g. Blk 45 Marine Parade #05-12" required>
+              <div class="form-text">Please provide the exact and accurate address, including block, street and unit number. This will be very helpful for matching the report to the right elderly profile.</div>
+            </div>
+            <div class="col-12">
+              <label for="situation" class="form-label">Current situation / problems</label>
+              <textarea class="form-control" id="situation" name="situation" rows="6" maxlength="3000" required
+                        placeholder="e.g. Lives alone, has mobility issues and no nearby caregiver. Recently stopped answering calls and her lights stay off at night.">{{ request.form.get('situation', '') }}</textarea>
+              <div class="form-text">Describe what coordinators should know right now. Future reports at this address will add new problems on top of this profile.</div>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-person-plus me-1"></i>Register elderly
+            </button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('user_home') }}">Cancel</a>
+          </div>
+          <p class="small text-muted mt-2 mb-0">Please get permission from the elderly before registering them.</p>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="detail-label mb-2">How matching works</div>
+        <ul class="small text-muted ps-3 mb-0">
+          <li class="mb-1">A new report at the same address is added to this profile automatically.</li>
+          <li>The profile keeps the resident's name, address and all recorded problems.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <div class="detail-label mb-2">You do not have to register first</div>
+        <p class="small text-muted mb-0">Submitting a report also creates a profile automatically. Registration is useful when you already know the resident before any incident happens.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

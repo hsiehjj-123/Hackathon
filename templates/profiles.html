@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import signal_chips with context %}
+
+{% block title %}Elderly profiles · ElderCare Connect{% endblock %}
+
+{% block content %}
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Elderly profiles</h1>
+    <p class="text-muted mb-0">Residents known to the programme, with problems collected from every linked report.</p>
+  </div>
+  <span class="badge text-bg-dark fs-6">{{ profiles | length }} profiles</span>
+</div>
+
+{% if profiles %}
+<div class="card">
+  <div class="card-body px-0 py-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-4">Elderly</th>
+            <th>Current situation / problems</th>
+            <th>Reports</th>
+            <th class="pe-4 text-end">Updated</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for profile in profiles %}
+          <tr class="clickable-row" data-href="{{ url_for('profile_detail', profile_id=profile.id) }}" title="Open elderly profile">
+            <td class="ps-4">
+              <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('profile_detail', profile_id=profile.id) }}">{{ profile.name }}</a>
+              <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ profile.address }}</div>
+            </td>
+            <td>
+              {% if profile.concerns %}
+              <div class="d-flex flex-wrap gap-1">
+                {{ signal_chips(profile.concerns, 4) }}
+              </div>
+              {% elif profile.situation %}
+              <span class="reasoning text-muted small" title="{{ profile.situation }}">{{ profile.situation }}</span>
+              {% else %}
+              <span class="small text-muted">No problems recorded</span>
+              {% endif %}
+            </td>
+            <td><span class="badge signal-badge">{{ profile.reports.count() }}</span></td>
+            <td class="pe-4 text-end text-muted small text-nowrap">{{ profile.updated_at | time_ago }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <i class="bi bi-person-vcard fs-2 d-block mb-2"></i>
+    No elderly profiles yet.
+    <div class="mt-2">Profiles are created automatically when a report is submitted. Switch to User mode to register an elderly manually.</div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

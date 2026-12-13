@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, urgency_badge, signal_chips, status_actions with context %}
+
+{% block title %}Dashboard · ElderCare Connect{% endblock %}
+
+{% block content %}
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Coordinator Dashboard</h1>
+    <p class="text-muted mb-0">AI-triaged welfare reports from town councils, neighbours and volunteers.</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <a class="card stat-card stat-urgent h-100" href="{{ url_for('reports', filter='critical') }}" aria-label="View very urgent reports">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="stat-label">Very urgent</div>
+            <div class="stat-value">{{ stats.very_urgent }}</div>
+          </div>
+          <span class="stat-icon"><i class="bi bi-exclamation-triangle-fill"></i></span>
+        </div>
+        <span class="stat-link">Dispatch volunteers <i class="bi bi-arrow-right"></i></span>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a class="card stat-card stat-warning h-100" href="{{ url_for('reports', filter='urgent') }}" aria-label="View reports needing follow-up">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="stat-label">Needs follow-up</div>
+            <div class="stat-value">{{ stats.follow_up }}</div>
+          </div>
+          <span class="stat-icon"><i class="bi bi-clock-history"></i></span>
+        </div>
+        <span class="stat-link">Schedule check-ins <i class="bi bi-arrow-right"></i></span>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a class="card stat-card stat-success h-100" href="{{ url_for('reports', filter='resolved') }}" aria-label="View resolved reports">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="stat-label">Resolved</div>
+            <div class="stat-value">{{ stats.resolved }}</div>
+          </div>
+          <span class="stat-icon"><i class="bi bi-check2-circle"></i></span>
+        </div>
+        <span class="stat-link">Closed cases <i class="bi bi-arrow-right"></i></span>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-xl-3">
+    <a class="card stat-card stat-info h-100" href="{{ url_for('reports') }}" aria-label="View all reports">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="stat-label">AI processed today</div>
+            <div class="stat-value">{{ stats.processed_today }}</div>
+          </div>
+          <span class="stat-icon"><i class="bi bi-stars"></i></span>
+        </div>
+        <span class="stat-link">Reports parsed &amp; ranked <i class="bi bi-arrow-right"></i></span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header bg-white border-0 d-flex justify-content-between align-items-center px-4 pt-4 pb-0">
+    <div>
+      <h2 class="h5 mb-0">Recent reports</h2>
+      <p class="text-muted small mb-0">Newest welfare signals, ranked by AI urgency</p>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('reports') }}">View all</a>
+  </div>
+  <div class="card-body px-0 pt-3">
+    {% if reports %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th class="ps-4">Logged</th>
+            <th>Reporter</th>
+            <th>Resident</th>
+            <th>Urgency</th>
+            <th>Key signals</th>
+            <th class="pe-4 text-end">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for report in reports %}
+          <tr class="clickable-row" data-href="{{ url_for('report_detail', report_id=report.id) }}" title="Open report details">
+            <td class="ps-4 text-muted small text-nowrap">{{ report.created_at | time_ago }}</td>
+            <td class="small">{{ report.reporter_name }}</td>
+            <td>
+              <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('report_detail', report_id=report.id) }}">{{ report.resident_name or 'Unknown resident' }}</a>
+              <div class="small text-muted">{{ report.address }}</div>
+            </td>
+            <td>{{ urgency_badge(report.urgency_score) }}</td>
+            <td>
+              <div class="d-flex flex-wrap gap-1">
+                {{ signal_chips(report.concerns, 3) }}
+                <span class="ai-badge"><i class="bi bi-stars"></i> AI parsed</span>
+              </div>
+            </td>
+            <td class="pe-4 text-end">
+              <div class="d-flex flex-column align-items-end gap-2">
+                {{ status_badge(report.status) }}
+                {{ status_actions(report) }}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+      No reports yet. Log the first welfare report to see the AI triage in action.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

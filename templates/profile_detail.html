@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, urgency_badge, signal_chips with context %}
+
+{% block title %}{{ profile.name }} · Elderly profile · ElderCare Connect{% endblock %}
+
+{% block content %}
+<nav class="small text-muted mb-2" aria-label="Breadcrumb">
+  <a class="text-reset text-decoration-none" href="{{ url_for('index') }}">Dashboard</a>
+  <i class="bi bi-chevron-right mx-1"></i>
+  <a class="text-reset text-decoration-none" href="{{ url_for('profiles') }}">Elderly profiles</a>
+  <i class="bi bi-chevron-right mx-1"></i>
+  <span>{{ profile.name }}</span>
+</nav>
+
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ profile.name }}</h1>
+    <p class="text-muted mb-0"><i class="bi bi-geo-alt me-1"></i>{{ profile.address }}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge text-bg-dark">{{ reports | length }} reports</span>
+    <span class="badge text-bg-light">Updated {{ profile.updated_at | time_ago }}</span>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="detail-label mb-2">Current situation</div>
+        {% if profile.situation %}
+        <div class="profile-situation">{{ profile.situation }}</div>
+        {% else %}
+        <p class="small text-muted mb-0">No situation notes recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white border-0 px-4 pt-4 pb-0">
+        <h2 class="h5 mb-0">Linked reports</h2>
+        <p class="text-muted small mb-0">Every report matched to this resident by address or name.</p>
+      </div>
+      <div class="card-body px-0 pt-3">
+        {% if reports %}
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0">
+            <thead>
+              <tr>
+                <th class="ps-4">Logged</th>
+                <th>Reporter</th>
+                <th>Urgency</th>
+                <th>Key signals</th>
+                <th class="pe-4 text-end">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for report in reports %}
+              <tr class="clickable-row" data-href="{{ url_for('report_detail', report_id=report.id) }}" title="Open report details">
+                <td class="ps-4 text-muted small text-nowrap">{{ report.created_at | time_ago }}</td>
+                <td class="small">{{ report.reporter_name }}</td>
+                <td>{{ urgency_badge(report.urgency_score) }}</td>
+                <td>
+                  <div class="d-flex flex-wrap gap-1">
+                    {{ signal_chips(report.concerns, 3) }}
+                  </div>
+                </td>
+                <td class="pe-4 text-end">{{ status_badge(report.status) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty-state py-4">
+          <i class="bi bi-file-earmark-plus fs-3 d-block mb-2"></i>
+          No reports linked to this profile yet.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="detail-label mb-3">Profile details</div>
+        <dl class="row small mb-0 g-2">
+          <dt class="col-5 text-muted fw-normal">Profile ID</dt>
+          <dd class="col-7 text-end mb-0">#{{ profile.id }}</dd>
+          <dt class="col-5 text-muted fw-normal">Name</dt>
+          <dd class="col-7 text-end mb-0">{{ profile.name }}</dd>
+          <dt class="col-5 text-muted fw-normal">Address</dt>
+          <dd class="col-7 text-end mb-0">{{ profile.address }}</dd>
+          <dt class="col-5 text-muted fw-normal">Created</dt>
+          <dd class="col-7 text-end mb-0">{{ profile.created_at.strftime('%d %b %Y, %H:%M') }} UTC</dd>
+          <dt class="col-5 text-muted fw-normal">Last updated</dt>
+          <dd class="col-7 text-end mb-0">{{ profile.updated_at.strftime('%d %b %Y, %H:%M') }} UTC</dd>
+          <dt class="col-5 text-muted fw-normal">Reports</dt>
+          <dd class="col-7 text-end mb-0">{{ reports | length }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="detail-label mb-2">Current problems</div>
+        {% if profile.concerns %}
+        <div class="d-flex flex-wrap gap-1">
+          {{ signal_chips(profile.concerns, 50) }}
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No problems recorded yet. They will appear as linked reports are triaged.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

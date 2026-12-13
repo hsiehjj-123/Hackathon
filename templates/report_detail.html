@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, urgency_badge, signal_chips, status_actions with context %}
+
+{% set meta = urgency_meta(report.urgency_score) %}
+
+{% block title %}{{ report.resident_name or 'Report #' ~ report.id }} · ElderCare Connect{% endblock %}
+
+{% block content %}
+<nav class="small text-muted mb-2" aria-label="Breadcrumb">
+  <a class="text-reset text-decoration-none" href="{{ url_for('index') }}">Dashboard</a>
+  <i class="bi bi-chevron-right mx-1"></i>
+  <a class="text-reset text-decoration-none" href="{{ url_for('reports') }}">All reports</a>
+  <i class="bi bi-chevron-right mx-1"></i>
+  <span>Report #{{ report.id }}</span>
+</nav>
+
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">{{ report.resident_name or 'Unknown resident' }}</h1>
+    <p class="text-muted mb-0"><i class="bi bi-geo-alt me-1"></i>{{ report.address or 'Address not extracted' }}</p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    {{ urgency_badge(report.urgency_score) }}
+    {{ status_badge(report.status) }}
+    {% if report.profile %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('profile_detail', profile_id=report.profile.id) }}">
+      <i class="bi bi-person-vcard me-1"></i>Profile
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+          <div>
+            <div class="detail-label">Original report</div>
+            <div class="small text-muted">
+              Reported by <span class="fw-semibold text-body">{{ report.reporter_name }}</span>
+            </div>
+          </div>
+          <div class="small text-muted text-nowrap">
+            {{ report.created_at.strftime('%d %b %Y, %H:%M') }} UTC
+          </div>
+        </div>
+        <p class="report-text mb-0">{{ report.raw_text }}</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="detail-label mb-3"><i class="bi bi-stars me-1"></i>AI assessment</div>
+        <div class="row g-3 mb-3">
+          <div class="col-sm-5">
+            <div class="detail-label mb-1">Urgency</div>
+            {% if report.urgency_score is not none %}
+            <div class="fw-semibold mb-2">{{ report.urgency_score }}/10 · {{ meta.label }}</div>
+            <div class="progress">
+              <div class="progress-bar {{ 'bg-danger' if report.urgency_score >= 8 else 'bg-warning' if report.urgency_score >= 4 else 'bg-success' }}"
+                   role="progressbar"
+                   style="width: {{ [report.urgency_score * 10, 5] | max }}%"
+                   aria-valuenow="{{ report.urgency_score }}"
+                   aria-valuemin="1"
+                   aria-valuemax="10"></div>
+            </div>
+            {% else %}
+            <div class="fw-semibold">Unscored</div>
+            {% endif %}
+          </div>
+          <div class="col-sm-7">
+            <div class="detail-label mb-1">Key signals</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% if report.concerns %}
+              {{ signal_chips(report.concerns, 20) }}
+              {% else %}
+              <span class="text-muted small">No signals extracted.</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        <div class="detail-label mb-1">Why this score</div>
+        <div class="reasoning-box small">{{ report.ai_reasoning or 'No reasoning recorded.' }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="detail-label mb-3">Case details</div>
+        <dl class="row small mb-0 g-2">
+          <dt class="col-5 text-muted fw-normal">Report ID</dt>
+          <dd class="col-7 text-end mb-0">#{{ report.id }}</dd>
+          <dt class="col-5 text-muted fw-normal">Reported by</dt>
+          <dd class="col-7 text-end mb-0">{{ report.reporter_name }}</dd>
+          {% if report.profile %}
+          <dt class="col-5 text-muted fw-normal">Elderly profile</dt>
+          <dd class="col-7 text-end mb-0">
+            <a href="{{ url_for('profile_detail', profile_id=report.profile.id) }}">{{ report.profile.name }}</a>
+          </dd>
+          {% endif %}
+          <dt class="col-5 text-muted fw-normal">Logged at</dt>
+          <dd class="col-7 text-end mb-0">{{ report.created_at.strftime('%d %b %Y, %H:%M') }} UTC</dd>
+          <dt class="col-5 text-muted fw-normal">Time ago</dt>
+          <dd class="col-7 text-end mb-0">{{ report.created_at | time_ago }}</dd>
+          {% if report.incident_time %}
+          <dt class="col-5 text-muted fw-normal">When it happened</dt>
+          <dd class="col-7 text-end mb-0">{{ report.incident_time | format_incident }}</dd>
+          {% endif %}
+          <dt class="col-5 text-muted fw-normal">Status</dt>
+          <dd class="col-7 text-end mb-0">{{ status_badge(report.status) }}</dd>
+          <dt class="col-5 text-muted fw-normal">Urgency</dt>
+          <dd class="col-7 text-end mb-0">{{ urgency_badge(report.urgency_score) }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-body">
+        <div class="detail-label mb-2">Actions</div>
+        {% if report.status == 'Resolved' %}
+        <p class="small text-muted mb-0"><i class="bi bi-check2-circle me-1 text-success"></i>This case is resolved.</p>
+        {% else %}
+        {{ status_actions(report) }}
+        <p class="small text-muted mt-2 mb-0">Status changes are shared with all coordinators.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, urgency_badge, signal_chips, status_actions with context %}
+
+{% block title %}Active cases · ElderCare Connect{% endblock %}
+
+{% block content %}
+<div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+  <div>
+    <h1 class="h3 mb-1">Active cases</h1>
+    <p class="text-muted mb-0">Open cases that need a volunteer visit, call or follow-up - highest urgency first.</p>
+  </div>
+  <span class="badge text-bg-dark fs-6">{{ reports | length }} {{ 'matching' if search_query else 'open' }}</span>
+</div>
+
+<form class="case-search mb-4" method="get" action="{{ url_for('cases') }}" role="search">
+  <label for="caseSearch" class="visually-hidden">Search active cases</label>
+  <div class="input-group">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input class="form-control" id="caseSearch" type="search" name="q" value="{{ search_query }}"
+           placeholder="Search by reporter, resident name or address" autocomplete="off">
+    <button class="btn btn-primary" type="submit">Search</button>
+    {% if search_query %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('cases') }}">Clear</a>
+    {% endif %}
+  </div>
+</form>
+
+{% if reports %}
+<div class="row g-3">
+  {% for report in reports %}
+  {% set meta = urgency_meta(report.urgency_score) %}
+  <div class="col-12 col-xl-6">
+    <div class="card case-card clickable-card {{ meta.css }} h-100" data-href="{{ url_for('report_detail', report_id=report.id) }}">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-2">
+          <div>
+            <h2 class="h5 mb-1"><a class="text-reset text-decoration-none" href="{{ url_for('report_detail', report_id=report.id) }}">{{ report.resident_name }}</a></h2>
+            <div class="text-muted small"><i class="bi bi-geo-alt me-1"></i>{{ report.address }}</div>
+          </div>
+          <div class="text-end">
+            {{ urgency_badge(report.urgency_score) }}
+            <div class="mt-2">{{ status_badge(report.status) }}</div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-1 mb-3">
+          {{ signal_chips(report.concerns, 5) }}
+        </div>
+        <p class="small text-muted mb-3">
+          <i class="bi bi-stars me-1 text-primary"></i>{{ report.ai_reasoning }}
+        </p>
+        <div class="mt-auto pt-3 border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="small text-muted">
+            {{ report.reporter_name }} · {{ report.created_at | time_ago }}
+            <a class="ms-1 text-decoration-none" href="{{ url_for('report_detail', report_id=report.id) }}">View details <i class="bi bi-arrow-right"></i></a>
+          </div>
+          {{ status_actions(report) }}
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card">
+  <div class="empty-state">
+    <i class="bi bi-check2-circle fs-2 d-block mb-2"></i>
+    {% if search_query %}
+    No active cases match &ldquo;{{ search_query }}&rdquo;.
+    <div class="mt-2"><a href="{{ url_for('cases') }}">Clear search</a></div>
+    {% else %}
+    No active cases. All caught up.
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
