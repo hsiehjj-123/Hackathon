@@ -22,6 +22,9 @@
   <div class="d-flex align-items-center gap-2">
     {{ urgency_badge(report.urgency_score) }}
     {{ status_badge(report.status) }}
+    {% if report.source_language %}
+    <span class="badge text-bg-light border"><i class="bi bi-translate me-1"></i>{{ report.source_language }}</span>
+    {% endif %}
     {% if report.profile %}
     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('profile_detail', profile_id=report.profile.id) }}">
       <i class="bi bi-person-vcard me-1"></i>Profile
@@ -49,6 +52,23 @@
       </div>
     </div>
 
+    {% if report.source_language %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="detail-label mb-0"><i class="bi bi-translate me-1"></i>Detected language</div>
+          <span class="badge text-bg-light border">{{ report.source_language }}</span>
+        </div>
+        {% if report.translated_text %}
+        <div class="detail-label mt-3 mb-1">English translation</div>
+        <p class="report-text mb-0">{{ report.translated_text }}</p>
+        {% elif report.source_language | lower != 'english' %}
+        <p class="small text-muted mt-3 mb-0">English translation is unavailable for this report.</p>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+
     <div class="card">
       <div class="card-body">
         <div class="detail-label mb-3"><i class="bi bi-stars me-1"></i>AI assessment</div>
@@ -68,6 +88,16 @@
             {% else %}
             <div class="fw-semibold">Unscored</div>
             {% endif %}
+            <form class="d-flex flex-wrap align-items-center gap-2 mt-3" method="post" action="{{ url_for('update_urgency', report_id=report.id) }}">
+              <label class="small text-muted mb-0" for="urgencyScore">Adjust urgency</label>
+              <select class="form-select form-select-sm w-auto" id="urgencyScore" name="urgency_score" required>
+                <option value="" disabled {{ 'selected' if report.urgency_score is none }}>Choose score</option>
+                {% for score in range(1, 11) %}
+                <option value="{{ score }}" {{ 'selected' if report.urgency_score == score }}>{{ score }}/10 · {{ urgency_meta(score).label }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn btn-sm btn-outline-secondary">Save</button>
+            </form>
           </div>
           <div class="col-sm-7">
             <div class="detail-label mb-1">Key signals</div>
@@ -82,6 +112,56 @@
         </div>
         <div class="detail-label mb-1">Why this score</div>
         <div class="reasoning-box small">{{ report.ai_reasoning or 'No reasoning recorded.' }}</div>
+      </div>
+    </div>
+
+    <div class="card mt-3" id="notes">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+          <div class="detail-label mb-0"><i class="bi bi-chat-left-text me-1"></i>Notes</div>
+          <span class="badge text-bg-light border">{{ report.notes | length }}</span>
+        </div>
+        <p class="small text-muted">Organisations can leave notes on this case. All notes stay attached to the report.</p>
+
+        {% if note_error %}
+        <div class="alert alert-danger small" role="alert">{{ note_error }}</div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('add_report_note', report_id=report.id) }}" class="mb-3">
+          <div class="row g-2">
+            <div class="col-sm-4">
+              <label class="form-label small text-muted" for="noteOrganisation">Organisation</label>
+              <select class="form-select form-select-sm" id="noteOrganisation" name="organisation_id" required>
+                {% for organisation in organisations %}
+                <option value="{{ organisation.id }}" {{ 'selected' if organisation.id == (note_organisation_id or (current_organisation.id if current_organisation else 0)) }}>{{ organisation.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-sm-8">
+              <label class="form-label small text-muted" for="noteBody">Note</label>
+              <textarea class="form-control form-control-sm" id="noteBody" name="body" rows="2" maxlength="2000" required placeholder="Add an update, observation or follow-up detail…">{{ note_body or '' }}</textarea>
+            </div>
+            <div class="col-12 text-end">
+              <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-plus-lg me-1"></i>Add note</button>
+            </div>
+          </div>
+        </form>
+
+        {% if report.notes %}
+        <div class="note-list">
+          {% for note in report.notes %}
+          <div class="note-item">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span class="badge text-bg-light border fw-semibold"><i class="bi bi-buildings me-1"></i>{{ note.organisation.name if note.organisation else 'Unknown organisation' }}</span>
+              <span class="small text-muted">{{ note.created_at.strftime('%d %b %Y, %H:%M') }} UTC · {{ note.created_at | time_ago }}</span>
+            </div>
+            <p class="note-body small mb-0 mt-2">{{ note.body }}</p>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">No notes yet.</p>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -111,6 +191,16 @@
           {% endif %}
           <dt class="col-5 text-muted fw-normal">Status</dt>
           <dd class="col-7 text-end mb-0">{{ status_badge(report.status) }}</dd>
+          <dt class="col-5 text-muted fw-normal">Assigned to</dt>
+          <dd class="col-7 text-end mb-0">
+            {% if report.organisations %}
+            {% for organisation in report.organisations %}
+            <span class="badge text-bg-light border fw-normal">{{ organisation.name }}</span>
+            {% endfor %}
+            {% else %}
+            <span class="text-muted">Nobody yet</span>
+            {% endif %}
+          </dd>
           <dt class="col-5 text-muted fw-normal">Urgency</dt>
           <dd class="col-7 text-end mb-0">{{ urgency_badge(report.urgency_score) }}</dd>
         </dl>
@@ -123,7 +213,21 @@
         {% if report.status == 'Resolved' %}
         <p class="small text-muted mb-0"><i class="bi bi-check2-circle me-1 text-success"></i>This case is resolved.</p>
         {% else %}
-        {{ status_actions(report) }}
+        <form method="post" action="{{ url_for('assign_report', report_id=report.id) }}">
+          <div class="detail-label mb-1">Assign to organisations</div>
+          <p class="small text-muted">Choose one, several or all organisations.</p>
+          {% for organisation in organisations %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="organisation_ids" value="{{ organisation.id }}" id="detailOrg{{ organisation.id }}" {{ 'checked' if organisation in report.organisations }}>
+            <label class="form-check-label" for="detailOrg{{ organisation.id }}">{{ organisation.name }}</label>
+          </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-primary w-100 mt-3">
+            <i class="bi bi-person-check me-1"></i>Save assignment
+          </button>
+        </form>
+        <hr>
+        <button class="btn btn-sm btn-outline-success" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Resolved">Mark as resolved</button>
         <p class="small text-muted mt-2 mb-0">Status changes are shared with all coordinators.</p>
         {% endif %}
       </div>

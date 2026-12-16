@@ -21,6 +21,45 @@
 
 <div class="row g-3">
   <div class="col-lg-8">
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div class="detail-label mb-0"><i class="bi bi-mic me-1"></i>Voice note</div>
+          <span class="badge text-bg-light border" id="voiceStatus">Optional</span>
+        </div>
+        <p class="small text-muted mb-3">Record in any language. Qwen will transcribe it, detect the language and fill in the fields below for you to review before submitting.</p>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <button type="button" class="btn btn-outline-danger" id="recordVoiceBtn">
+            <i class="bi bi-mic-fill me-1"></i>Start recording
+          </button>
+          <button type="button" class="btn btn-outline-secondary d-none" id="stopVoiceBtn">
+            <i class="bi bi-stop-fill me-1"></i>Stop recording
+          </button>
+          <span class="small text-muted d-none" id="voiceTimer">0:00</span>
+          <span class="small text-muted" id="voiceHint">Up to 2 minutes.</span>
+        </div>
+        <audio id="voicePlayback" class="w-100 mt-3 d-none" controls></audio>
+        <div class="d-flex flex-wrap gap-2 mt-3 d-none" id="voiceActions">
+          <button type="button" class="btn btn-primary" id="transcribeVoiceBtn">
+            <span class="spinner-border spinner-border-sm d-none me-2" id="transcribeSpinner" role="status" aria-hidden="true"></span>
+            <i class="bi bi-stars me-1" id="transcribeIcon"></i>
+            <span id="transcribeLabel">Transcribe &amp; fill fields</span>
+          </button>
+          <button type="button" class="btn btn-outline-secondary" id="discardVoiceBtn">Discard</button>
+        </div>
+        <div class="alert alert-danger small mt-3 mb-0 d-none" id="voiceAlert" role="alert"></div>
+        <div class="mt-3 d-none" id="voiceResult">
+          <div class="detail-label mb-1">Transcript</div>
+          <div class="reasoning-box small" id="voiceTranscript"></div>
+          <div class="small mt-2">Detected language: <span class="fw-semibold" id="voiceLanguage">Unknown</span></div>
+          <div class="mt-2 d-none" id="voiceTranslationWrap">
+            <div class="detail-label mb-1">English translation</div>
+            <div class="reasoning-box small" id="voiceTranslation"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="card">
       <div class="card-body p-4">
         <div id="reportAlert" class="alert alert-danger d-none" role="alert"></div>

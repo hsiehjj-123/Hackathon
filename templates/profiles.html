@@ -29,8 +29,8 @@
           {% for profile in profiles %}
           <tr class="clickable-row" data-href="{{ url_for('profile_detail', profile_id=profile.id) }}" title="Open elderly profile">
             <td class="ps-4">
-              <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('profile_detail', profile_id=profile.id) }}">{{ profile.name }}</a>
-              <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ profile.address }}</div>
+              <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('profile_detail', profile_id=profile.id) }}">{{ profile.display_name }}</a>
+              <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ profile.display_address }}</div>
             </td>
             <td>
               {% if profile.concerns %}

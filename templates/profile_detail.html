@@ -1,7 +1,7 @@
 {% extends "base.html" %}
-{% from "_macros.html" import status_badge, urgency_badge, signal_chips with context %}
+{% from "_macros.html" import status_badge, urgency_edit, signal_chips with context %}
 
-{% block title %}{{ profile.name }} · Elderly profile · ElderCare Connect{% endblock %}
+{% block title %}{{ profile.display_name }} · Elderly profile · ElderCare Connect{% endblock %}
 
 {% block content %}
 <nav class="small text-muted mb-2" aria-label="Breadcrumb">
@@ -9,13 +9,13 @@
   <i class="bi bi-chevron-right mx-1"></i>
   <a class="text-reset text-decoration-none" href="{{ url_for('profiles') }}">Elderly profiles</a>
   <i class="bi bi-chevron-right mx-1"></i>
-  <span>{{ profile.name }}</span>
+  <span>{{ profile.display_name }}</span>
 </nav>
 
 <div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
   <div>
-    <h1 class="h3 mb-1">{{ profile.name }}</h1>
-    <p class="text-muted mb-0"><i class="bi bi-geo-alt me-1"></i>{{ profile.address }}</p>
+    <h1 class="h3 mb-1">{{ profile.display_name }}</h1>
+    <p class="text-muted mb-0"><i class="bi bi-geo-alt me-1"></i>{{ profile.display_address }}</p>
   </div>
   <div class="d-flex align-items-center gap-2">
     <span class="badge text-bg-dark">{{ reports | length }} reports</span>
@@ -59,7 +59,7 @@
               <tr class="clickable-row" data-href="{{ url_for('report_detail', report_id=report.id) }}" title="Open report details">
                 <td class="ps-4 text-muted small text-nowrap">{{ report.created_at | time_ago }}</td>
                 <td class="small">{{ report.reporter_name }}</td>
-                <td>{{ urgency_badge(report.urgency_score) }}</td>
+                <td>{{ urgency_edit(report) }}</td>
                 <td>
                   <div class="d-flex flex-wrap gap-1">
                     {{ signal_chips(report.concerns, 3) }}
@@ -89,9 +89,9 @@
           <dt class="col-5 text-muted fw-normal">Profile ID</dt>
           <dd class="col-7 text-end mb-0">#{{ profile.id }}</dd>
           <dt class="col-5 text-muted fw-normal">Name</dt>
-          <dd class="col-7 text-end mb-0">{{ profile.name }}</dd>
+          <dd class="col-7 text-end mb-0">{{ profile.display_name }}</dd>
           <dt class="col-5 text-muted fw-normal">Address</dt>
-          <dd class="col-7 text-end mb-0">{{ profile.address }}</dd>
+          <dd class="col-7 text-end mb-0">{{ profile.display_address }}</dd>
           <dt class="col-5 text-muted fw-normal">Created</dt>
           <dd class="col-7 text-end mb-0">{{ profile.created_at.strftime('%d %b %Y, %H:%M') }} UTC</dd>
           <dt class="col-5 text-muted fw-normal">Last updated</dt>

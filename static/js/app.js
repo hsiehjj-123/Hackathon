@@ -85,6 +85,7 @@
     grid.className = "row g-3 mb-3";
     grid.appendChild(makeDetail("Resident", data.resident_name || "Unknown"));
     grid.appendChild(makeDetail("Address", data.address || "Unknown"));
+    grid.appendChild(makeDetail("Detected language", data.source_language || "Unknown"));
 
     var urgencyWrap = document.createElement("div");
     urgencyWrap.className = "mb-3";
@@ -128,6 +129,20 @@
     concernsWrap.appendChild(concernsLabel);
     concernsWrap.appendChild(chips);
 
+    var translation = null;
+    if (data.english_translation) {
+      translation = document.createElement("div");
+      translation.className = "mb-3";
+      var translationLabel = document.createElement("div");
+      translationLabel.className = "detail-label mb-1";
+      translationLabel.textContent = "English translation";
+      var translationText = document.createElement("div");
+      translationText.className = "reasoning-box small";
+      translationText.textContent = data.english_translation;
+      translation.appendChild(translationLabel);
+      translation.appendChild(translationText);
+    }
+
     var reasoning = document.createElement("div");
     reasoning.className = "reasoning-box small";
     var reasoningLabel = document.createElement("div");
@@ -142,6 +157,7 @@
     card.appendChild(grid);
     card.appendChild(urgencyWrap);
     card.appendChild(concernsWrap);
+    if (translation) card.appendChild(translation);
     card.appendChild(reasoning);
 
     if (payload.emergency) {
@@ -170,6 +186,284 @@
     }
 
     container.appendChild(card);
+  }
+
+  var recordVoiceBtn = document.getElementById("recordVoiceBtn");
+  if (recordVoiceBtn) {
+    var stopVoiceBtn = document.getElementById("stopVoiceBtn");
+    var voiceTimer = document.getElementById("voiceTimer");
+    var voiceHint = document.getElementById("voiceHint");
+    var voicePlayback = document.getElementById("voicePlayback");
+    var voiceActions = document.getElementById("voiceActions");
+    var transcribeVoiceBtn = document.getElementById("transcribeVoiceBtn");
+    var transcribeSpinner = document.getElementById("transcribeSpinner");
+    var transcribeIcon = document.getElementById("transcribeIcon");
+    var transcribeLabel = document.getElementById("transcribeLabel");
+    var discardVoiceBtn = document.getElementById("discardVoiceBtn");
+    var voiceAlert = document.getElementById("voiceAlert");
+    var voiceStatus = document.getElementById("voiceStatus");
+    var voiceResult = document.getElementById("voiceResult");
+    var voiceTranscript = document.getElementById("voiceTranscript");
+    var voiceLanguage = document.getElementById("voiceLanguage");
+    var voiceTranslationWrap = document.getElementById("voiceTranslationWrap");
+    var voiceTranslation = document.getElementById("voiceTranslation");
+
+    var MAX_VOICE_MS = 120000;
+    var voiceRecorder = null;
+    var voiceStream = null;
+    var voiceChunks = [];
+    var voiceBlob = null;
+    var voiceTimerId = null;
+    var voiceStartedAt = 0;
+    var voicePlaybackUrl = null;
+
+    function pickVoiceMime() {
+      var candidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/ogg;codecs=opus",
+        "audio/ogg",
+        "audio/mp4"
+      ];
+      if (!window.MediaRecorder || !window.MediaRecorder.isTypeSupported) return "";
+      for (var i = 0; i < candidates.length; i += 1) {
+        if (window.MediaRecorder.isTypeSupported(candidates[i])) return candidates[i];
+      }
+      return "";
+    }
+
+    function setVoiceStatus(text, tone) {
+      voiceStatus.textContent = text;
+      voiceStatus.className = "badge " + (tone || "text-bg-light border");
+    }
+
+    function setVoiceAlert(message) {
+      voiceAlert.textContent = message;
+      voiceAlert.classList.remove("d-none");
+    }
+
+    function clearVoiceAlert() {
+      voiceAlert.textContent = "";
+      voiceAlert.classList.add("d-none");
+    }
+
+    function formatVoiceTime(ms) {
+      var total = Math.floor(ms / 1000);
+      var minutes = Math.floor(total / 60);
+      var seconds = total % 60;
+      return minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+    }
+
+    function stopVoiceTracks() {
+      if (voiceStream) {
+        voiceStream.getTracks().forEach(function (track) { track.stop(); });
+        voiceStream = null;
+      }
+    }
+
+    function releaseVoicePlayback() {
+      if (voicePlaybackUrl) {
+        URL.revokeObjectURL(voicePlaybackUrl);
+        voicePlaybackUrl = null;
+      }
+      voicePlayback.removeAttribute("src");
+      voicePlayback.load();
+      voicePlayback.classList.add("d-none");
+    }
+
+    function clearVoiceResult() {
+      voiceResult.classList.add("d-none");
+      voiceTranslationWrap.classList.add("d-none");
+      voiceTranscript.textContent = "";
+      voiceLanguage.textContent = "Unknown";
+      voiceTranslation.textContent = "";
+    }
+
+    function discardVoice() {
+      if (voiceRecorder && voiceRecorder.state !== "inactive") {
+        voiceRecorder.stop();
+      }
+      stopVoiceTracks();
+      clearInterval(voiceTimerId);
+      voiceChunks = [];
+      voiceBlob = null;
+      releaseVoicePlayback();
+      voiceActions.classList.add("d-none");
+      clearVoiceResult();
+      clearVoiceAlert();
+      voiceTimer.classList.add("d-none");
+      stopVoiceBtn.classList.add("d-none");
+      recordVoiceBtn.classList.remove("d-none");
+      recordVoiceBtn.innerHTML = '<i class="bi bi-mic-fill me-1"></i>Start recording';
+      voiceHint.textContent = "Up to 2 minutes.";
+      setVoiceStatus("Optional");
+    }
+
+    function stopVoiceRecording() {
+      if (voiceRecorder && voiceRecorder.state !== "inactive") {
+        voiceRecorder.stop();
+      }
+    }
+
+    function startVoiceRecording() {
+      clearVoiceAlert();
+      clearVoiceResult();
+      voiceActions.classList.add("d-none");
+      voiceBlob = null;
+      releaseVoicePlayback();
+      stopVoiceBtn.classList.add("d-none");
+      recordVoiceBtn.classList.add("d-none");
+      voiceTimer.classList.remove("d-none");
+      voiceTimer.textContent = "0:00";
+      setVoiceStatus("Recording", "text-bg-danger");
+      voiceHint.textContent = "Speak clearly. Tap stop when you are done.";
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+        recordVoiceBtn.classList.remove("d-none");
+        voiceTimer.classList.add("d-none");
+        setVoiceStatus("Unavailable", "text-bg-warning");
+        setVoiceAlert("Voice notes need microphone support. Use Chrome, Edge or Firefox.");
+        return;
+      }
+      var mimeType = pickVoiceMime();
+      if (!mimeType) {
+        recordVoiceBtn.classList.remove("d-none");
+        voiceTimer.classList.add("d-none");
+        setVoiceStatus("Unavailable", "text-bg-warning");
+        setVoiceAlert("This browser cannot record a supported audio format. Use Chrome, Edge or Firefox.");
+        return;
+      }
+
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then(function (stream) {
+          voiceStream = stream;
+          voiceChunks = [];
+          voiceRecorder = new MediaRecorder(stream, { mimeType: mimeType });
+          voiceRecorder.ondataavailable = function (event) {
+            if (event.data && event.data.size > 0) voiceChunks.push(event.data);
+          };
+          voiceRecorder.onstop = function () {
+            clearInterval(voiceTimerId);
+            stopVoiceTracks();
+            voiceTimer.classList.add("d-none");
+            stopVoiceBtn.classList.add("d-none");
+            recordVoiceBtn.classList.remove("d-none");
+            recordVoiceBtn.innerHTML = '<i class="bi bi-mic-fill me-1"></i>Record again';
+            voiceBlob = new Blob(voiceChunks, {
+              type: (voiceRecorder && voiceRecorder.mimeType) || mimeType
+            });
+            voiceChunks = [];
+            if (!voiceBlob.size) {
+              setVoiceStatus("Error", "text-bg-danger");
+              setVoiceAlert("The recording was empty. Please try again.");
+              return;
+            }
+            voicePlaybackUrl = URL.createObjectURL(voiceBlob);
+            voicePlayback.src = voicePlaybackUrl;
+            voicePlayback.classList.remove("d-none");
+            voiceActions.classList.remove("d-none");
+            voiceHint.textContent = "Recording ready. Transcribe it, or record again.";
+            setVoiceStatus("Recorded", "text-bg-success");
+          };
+          voiceRecorder.start();
+          stopVoiceBtn.classList.remove("d-none");
+          voiceStartedAt = Date.now();
+          voiceTimerId = setInterval(function () {
+            var elapsed = Date.now() - voiceStartedAt;
+            voiceTimer.textContent = formatVoiceTime(elapsed);
+            if (elapsed >= MAX_VOICE_MS) stopVoiceRecording();
+          }, 250);
+        })
+        .catch(function (err) {
+          recordVoiceBtn.classList.remove("d-none");
+          voiceTimer.classList.add("d-none");
+          stopVoiceBtn.classList.add("d-none");
+          setVoiceStatus("Error", "text-bg-danger");
+          if (err && err.name === "NotAllowedError") {
+            setVoiceAlert("Microphone permission was denied. Allow access in your browser and try again.");
+          } else {
+            setVoiceAlert("Could not start recording: " + (err.message || "unknown error"));
+          }
+        });
+    }
+
+    recordVoiceBtn.addEventListener("click", startVoiceRecording);
+    stopVoiceBtn.addEventListener("click", stopVoiceRecording);
+    discardVoiceBtn.addEventListener("click", discardVoice);
+
+    transcribeVoiceBtn.addEventListener("click", function () {
+      if (!voiceBlob) return;
+      clearVoiceAlert();
+      transcribeVoiceBtn.disabled = true;
+      transcribeSpinner.classList.remove("d-none");
+      transcribeIcon.classList.add("d-none");
+      transcribeLabel.textContent = "Transcribing & filling…";
+      setVoiceStatus("Analysing", "text-bg-info");
+
+      var extension = "webm";
+      if (voiceBlob.type.indexOf("ogg") !== -1) extension = "ogg";
+      else if (voiceBlob.type.indexOf("mp4") !== -1) extension = "m4a";
+      var data = new FormData();
+      data.append("audio", voiceBlob, "voice-note." + extension);
+
+      fetch("/api/voice_note", { method: "POST", body: data })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (payload) {
+            if (!res.ok) throw new Error(payload.error || "Could not process the voice note.");
+            return payload;
+          });
+        })
+        .then(function (payload) {
+          var fields = payload.fields || {};
+          var residentInput = document.getElementById("resident_name");
+          var addressInput = document.getElementById("address");
+          var observationInput = document.getElementById("report_text");
+          var incidentInput = document.getElementById("incident_time");
+          var hasExisting = [residentInput, addressInput, observationInput].some(function (el) {
+            return el && el.value.trim();
+          });
+          var shouldFill = true;
+          if (hasExisting) {
+            shouldFill = window.confirm(
+              "Replace the details currently in the form with the fields from this voice note?"
+            );
+          }
+          if (shouldFill) {
+            if (fields.resident_name && residentInput) residentInput.value = fields.resident_name;
+            if (fields.address && addressInput) addressInput.value = fields.address;
+            if (fields.observation && observationInput) observationInput.value = fields.observation;
+            if (fields.incident_time && incidentInput) incidentInput.value = fields.incident_time;
+          }
+
+          voiceTranscript.textContent = payload.transcript || "";
+          voiceLanguage.textContent = payload.source_language || "Unknown";
+          if (payload.english_translation) {
+            voiceTranslation.textContent = payload.english_translation;
+            voiceTranslationWrap.classList.remove("d-none");
+          } else {
+            voiceTranslation.textContent = "";
+            voiceTranslationWrap.classList.add("d-none");
+          }
+          voiceResult.classList.remove("d-none");
+          setVoiceStatus(
+            shouldFill ? "Fields filled" : "Transcript ready",
+            "text-bg-success"
+          );
+          if (shouldFill) showToast("Voice note transcribed and fields filled.", "success");
+        })
+        .catch(function (err) {
+          setVoiceStatus("Error", "text-bg-danger");
+          setVoiceAlert(err.message || "Could not process the voice note.");
+        })
+        .finally(function () {
+          transcribeVoiceBtn.disabled = false;
+          transcribeSpinner.classList.add("d-none");
+          transcribeIcon.classList.remove("d-none");
+          transcribeLabel.textContent = "Transcribe & fill fields";
+        });
+    });
+
+    window.addEventListener("beforeunload", stopVoiceTracks);
   }
 
   var form = document.getElementById("reportForm");
@@ -284,6 +578,108 @@
         btn.disabled = false;
       });
   });
+
+  var assignModal = document.getElementById("assignModal");
+  if (assignModal) {
+    var assignForm = document.getElementById("assignForm");
+    var assignCaseLabel = document.getElementById("assignCaseLabel");
+    var assignSubmit = document.getElementById("assignSubmitBtn");
+    assignModal.addEventListener("show.bs.modal", function (event) {
+      var trigger = event.relatedTarget;
+      if (!trigger || !assignForm) return;
+      var reportId = trigger.getAttribute("data-report-id");
+      var assigned = (trigger.getAttribute("data-assigned-orgs") || "").split(",").filter(Boolean);
+      assignForm.setAttribute("data-report-id", reportId);
+      if (assignCaseLabel) assignCaseLabel.textContent = "#" + reportId;
+      assignForm.querySelectorAll('input[name="organisation_ids"]').forEach(function (checkbox) {
+        checkbox.checked = assigned.indexOf(checkbox.value) !== -1;
+      });
+      if (assignSubmit) assignSubmit.disabled = false;
+    });
+    if (assignForm) {
+      assignForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var reportId = assignForm.getAttribute("data-report-id");
+        var ids = [];
+        assignForm.querySelectorAll('input[name="organisation_ids"]:checked').forEach(function (checkbox) {
+          ids.push(parseInt(checkbox.value, 10));
+        });
+        if (assignSubmit) assignSubmit.disabled = true;
+        fetch("/reports/" + reportId + "/assign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ organisation_ids: ids })
+        })
+          .then(function (res) {
+            return res.json().catch(function () {
+              return {};
+            }).then(function (payload) {
+              if (!res.ok) throw new Error(payload.error || "Could not save this assignment.");
+              return payload;
+            });
+          })
+          .then(function () {
+            showToast("Assignment saved.", "success");
+            window.location.reload();
+          })
+          .catch(function (err) {
+            showToast(err.message || "Could not save this assignment.", "danger");
+            if (assignSubmit) assignSubmit.disabled = false;
+          });
+      });
+    }
+  }
+
+  var urgencyModal = document.getElementById("urgencyModal");
+  if (urgencyModal) {
+    var urgencyForm = document.getElementById("urgencyForm");
+    var urgencySelect = document.getElementById("urgencySelect");
+    var urgencyCaseLabel = document.getElementById("urgencyCaseLabel");
+    var urgencySubmit = document.getElementById("urgencySubmitBtn");
+    urgencyModal.addEventListener("show.bs.modal", function (event) {
+      var trigger = event.relatedTarget;
+      if (!trigger || !urgencyForm) return;
+      var reportId = trigger.getAttribute("data-report-id");
+      var current = trigger.getAttribute("data-urgency") || "";
+      urgencyForm.setAttribute("data-report-id", reportId);
+      if (urgencyCaseLabel) urgencyCaseLabel.textContent = "#" + reportId;
+      if (urgencySelect) urgencySelect.value = current;
+      if (urgencySubmit) urgencySubmit.disabled = false;
+    });
+    if (urgencyForm) {
+      urgencyForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var reportId = urgencyForm.getAttribute("data-report-id");
+        var score = urgencySelect ? parseInt(urgencySelect.value, 10) : NaN;
+        if (!score || score < 1 || score > 10) {
+          showToast("Choose an urgency score from 1 to 10.", "danger");
+          return;
+        }
+        if (urgencySubmit) urgencySubmit.disabled = true;
+        fetch("/reports/" + reportId + "/urgency", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ urgency_score: score })
+        })
+          .then(function (res) {
+            return res.json().catch(function () {
+              return {};
+            }).then(function (payload) {
+              if (!res.ok) throw new Error(payload.error || "Could not update this urgency.");
+              return payload;
+            });
+          })
+          .then(function () {
+            showToast("Urgency updated.", "success");
+            window.location.reload();
+          })
+          .catch(function (err) {
+            showToast(err.message || "Could not update this urgency.", "danger");
+            if (urgencySubmit) urgencySubmit.disabled = false;
+          });
+      });
+    }
+  }
 
   var testAiBtn = document.getElementById("testAiBtn");
   if (testAiBtn) {

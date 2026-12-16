@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import status_badge, urgency_badge, signal_chips, status_actions with context %}
+{% from "_macros.html" import status_badge, urgency_edit, signal_chips, status_actions, assignment_chips with context %}
 
 {% block title %}All reports · ElderCare Connect{% endblock %}
 
@@ -52,10 +52,10 @@
             <td class="ps-4 text-muted small text-nowrap">{{ report.created_at | time_ago }}</td>
             <td class="small">{{ report.reporter_name }}</td>
             <td>
-              <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('report_detail', report_id=report.id) }}">{{ report.resident_name or 'Unknown resident' }}</a>
-              <div class="small text-muted">{{ report.address }}</div>
+              <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('report_detail', report_id=report.id) }}">{{ report.display_name or 'Unknown resident' }}</a>
+              <div class="small text-muted">{{ report.display_address }}</div>
             </td>
-            <td>{{ urgency_badge(report.urgency_score) }}</td>
+            <td>{{ urgency_edit(report) }}</td>
             <td>
               <div class="d-flex flex-wrap gap-1">
                 {{ signal_chips(report.concerns, 3) }}
@@ -69,6 +69,7 @@
             <td class="pe-4 text-end">
               <div class="d-flex flex-column align-items-end gap-2">
                 {{ status_badge(report.status) }}
+                {{ assignment_chips(report) }}
                 {{ status_actions(report) }}
               </div>
             </td>

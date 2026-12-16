@@ -7,20 +7,40 @@
   <span class="badge {{ meta.badge }}">{{ score }}/10</span>
 {%- endmacro %}
 
+{% macro urgency_edit(report) -%}
+  <span class="d-inline-flex align-items-center gap-1">
+    {{ urgency_badge(report.urgency_score) }}
+    <button class="btn btn-sm btn-outline-secondary py-0 px-1" type="button" data-bs-toggle="modal" data-bs-target="#urgencyModal" data-report-id="{{ report.id }}" data-urgency="{{ report.urgency_score if report.urgency_score is not none else '' }}" title="Edit urgency" aria-label="Edit urgency for report #{{ report.id }}">
+      <i class="bi bi-pencil"></i>
+    </button>
+  </span>
+{%- endmacro %}
+
 {% macro signal_chips(concerns, limit=3) -%}
   {%- for concern in (concerns or [])[:limit] -%}
     <span class="badge signal-badge">{{ concern }}</span>
   {%- endfor -%}
 {%- endmacro %}
 
+{% macro assignment_chips(report) -%}
+  {%- if report.organisations -%}
+    <div class="d-flex flex-wrap gap-1 justify-content-end">
+      {%- for organisation in report.organisations -%}
+        <span class="badge text-bg-light border fw-normal">{{ organisation.name }}</span>
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+{%- endmacro %}
+
 {% macro status_actions(report) -%}
   {%- if report.status == 'Pending Review' -%}
-    <div class="d-flex gap-1">
-      <button class="btn btn-sm btn-outline-primary" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Assigned">Assign</button>
+    <div class="d-flex flex-wrap gap-1 justify-content-end">
+      <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#assignModal" data-report-id="{{ report.id }}" data-assigned-orgs="{{ report.organisations | map(attribute='id') | join(',') }}">Assign</button>
       <button class="btn btn-sm btn-outline-success" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Resolved">Resolve</button>
     </div>
   {%- elif report.status == 'Assigned' -%}
-    <div class="d-flex gap-1">
+    <div class="d-flex flex-wrap gap-1 justify-content-end">
+      <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#assignModal" data-report-id="{{ report.id }}" data-assigned-orgs="{{ report.organisations | map(attribute='id') | join(',') }}">Reassign</button>
       <button class="btn btn-sm btn-outline-success" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Resolved">Resolve</button>
     </div>
   {%- endif -%}

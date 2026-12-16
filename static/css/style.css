@@ -145,6 +145,21 @@ body {
   color: #a9b8c9;
 }
 
+.org-account {
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.65rem;
+  background: rgba(255, 255, 255, 0.04);
+  color: #a9b8c9;
+  font-size: 0.8rem;
+}
+
+.org-account .org-name {
+  color: #fff;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
 .status-dot {
   width: 0.55rem;
   height: 0.55rem;
@@ -457,6 +472,17 @@ a.stat-card:focus-visible {
 
 .case-search {
   max-width: 560px;
+}
+
+.note-item {
+  border-top: 1px solid #eef2f7;
+  padding: 0.85rem 0 0.15rem;
+}
+
+.note-body {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  color: #374151;
 }
 
 .modal-content {
