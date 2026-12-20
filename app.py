@@ -45,7 +45,8 @@ app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 os.makedirs(app.instance_path, exist_ok=True)
 db.init_app(app)
 
-ACTIVE_STATUSES = ("Pending Review", "Assigned")
+ACTIVE_STATUSES = ("Assigned",)
+OPEN_STATUSES = ("Pending Review", "Assigned")
 VALID_STATUSES = ("Pending Review", "Assigned", "Resolved")
 STATUS_BADGES = {
     "Pending Review": "text-bg-secondary",
@@ -53,7 +54,7 @@ STATUS_BADGES = {
     "Resolved": "text-bg-success",
 }
 ORGANISATION_NAMES = (
-    "Town Council",
+    "Organisation 1",
     "Organisation 2",
     "Organisation 3",
     "Organisation 4",
@@ -133,7 +134,7 @@ EMERGENCY_PATTERN = re.compile(
 
 
 def is_emergency(score, concerns, report_text):
-    if score is not None and score >= 8:
+    if score is not None and score >= 7:
         return True
     haystack = " ".join([*(concerns or []), report_text or ""])
     return bool(EMERGENCY_PATTERN.search(haystack))
@@ -266,21 +267,32 @@ def seed_organisations():
             db.session.add(organisation)
             db.session.flush()
         organisations[name] = organisation
-    # Cases marked Assigned before organisations existed belong to the default council.
-    town_council = organisations["Town Council"]
+    # Cases marked Assigned before organisations existed belong to Organisation 1.
+    default_organisation = organisations["Organisation 1"]
     for report in Report.query.filter_by(status="Assigned").all():
         if not report.organisations:
-            report.organisations = [town_council]
+            report.organisations = [default_organisation]
     db.session.commit()
+
+
+def start_of_today_utc():
+    local_midnight = datetime.now().astimezone().replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return local_midnight.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def reports_submitted_today():
+    return Report.query.filter(Report.created_at >= start_of_today_utc()).count()
 
 
 def urgency_meta(score):
     if score is None:
         return {"label": "Unscored", "css": "", "badge": "bg-secondary"}
-    if score >= 8:
-        return {"label": "Very urgent", "css": "card-urgent", "badge": "bg-danger"}
+    if score >= 7:
+        return {"label": "Urgent", "css": "card-urgent", "badge": "bg-danger"}
     if score >= 4:
-        return {"label": "Urgent", "css": "card-warning", "badge": "bg-warning text-dark"}
+        return {"label": "Needs follow-up", "css": "card-warning", "badge": "bg-warning text-dark"}
     return {"label": "Low priority", "css": "card-safe", "badge": "bg-success"}
 
 
@@ -454,15 +466,18 @@ def set_mode():
 @app.route("/")
 @admin_only
 def index():
-    active = Report.status.in_(ACTIVE_STATUSES)
-    today_start = utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    active = Report.status.in_(OPEN_STATUSES)
     stats = {
-        "very_urgent": Report.query.filter(active, Report.urgency_score >= 8).count(),
-        "follow_up": Report.query.filter(active, Report.urgency_score.between(4, 7)).count(),
+        "very_urgent": Report.query.filter(active, Report.urgency_score >= 7).count(),
+        "follow_up": Report.query.filter(active, Report.urgency_score.between(4, 6)).count(),
         "resolved": Report.query.filter_by(status="Resolved").count(),
-        "processed_today": Report.query.filter(Report.created_at >= today_start).count(),
+        "submitted_today": reports_submitted_today(),
     }
-    reports = Report.query.order_by(Report.created_at.desc()).limit(8).all()
+    reports = (
+        Report.query.filter_by(status="Pending Review")
+        .order_by(Report.created_at.desc())
+        .all()
+    )
     organisation_counts = []
     for organisation in Organisation.query.order_by(Organisation.id).all():
         assigned = organisation.reports
@@ -485,11 +500,14 @@ def index():
 @admin_only
 def reports():
     filter_name = request.args.get("filter", "all")
+    search_query = (request.args.get("q") or "").strip()
     query = Report.query
-    if filter_name == "critical":
-        query = query.filter(Report.urgency_score >= 8)
+    if filter_name == "pending":
+        query = query.filter_by(status="Pending Review")
+    elif filter_name == "critical":
+        query = query.filter(Report.urgency_score >= 7)
     elif filter_name == "urgent":
-        query = query.filter(Report.urgency_score.between(4, 7))
+        query = query.filter(Report.urgency_score.between(4, 6))
     elif filter_name == "low":
         query = query.filter(Report.urgency_score < 4)
     elif filter_name == "active":
@@ -499,16 +517,38 @@ def reports():
     else:
         filter_name = "all"
 
+    if search_query:
+        term = (
+            search_query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        )
+        like = f"%{term}%"
+        query = query.filter(
+            or_(
+                Report.reporter_name.ilike(like, escape="\\"),
+                Report.resident_name.ilike(like, escape="\\"),
+                Report.resident_name_en.ilike(like, escape="\\"),
+                Report.address.ilike(like, escape="\\"),
+                Report.address_en.ilike(like, escape="\\"),
+            )
+        )
+
     counts = {
         "all": Report.query.count(),
-        "critical": Report.query.filter(Report.urgency_score >= 8).count(),
-        "urgent": Report.query.filter(Report.urgency_score.between(4, 7)).count(),
+        "pending": Report.query.filter_by(status="Pending Review").count(),
+        "critical": Report.query.filter(Report.urgency_score >= 7).count(),
+        "urgent": Report.query.filter(Report.urgency_score.between(4, 6)).count(),
         "low": Report.query.filter(Report.urgency_score < 4).count(),
         "active": Report.query.filter(Report.status.in_(ACTIVE_STATUSES)).count(),
         "resolved": Report.query.filter_by(status="Resolved").count(),
     }
     items = query.order_by(Report.created_at.desc()).all()
-    return render_template("reports.html", reports=items, counts=counts, current_filter=filter_name)
+    return render_template(
+        "reports.html",
+        reports=items,
+        counts=counts,
+        current_filter=filter_name,
+        search_query=search_query,
+    )
 
 
 @app.route("/reports/<int:report_id>")
@@ -522,7 +562,14 @@ def report_detail(report_id):
 @admin_only
 def cases():
     search_query = (request.args.get("q") or "").strip()
+    selected_organisation = None
+    organisation_id = request.args.get("organisation", type=int)
     query = Report.query.filter(Report.status.in_(ACTIVE_STATUSES))
+    if organisation_id:
+        selected_organisation = db.get_or_404(Organisation, organisation_id)
+        query = query.filter(
+            Report.organisations.any(Organisation.id == selected_organisation.id)
+        )
     if search_query:
         term = (
             search_query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -541,7 +588,10 @@ def cases():
         Report.urgency_score.desc(), Report.created_at.desc()
     ).all()
     return render_template(
-        "cases.html", reports=items, search_query=search_query
+        "cases.html",
+        reports=items,
+        search_query=search_query,
+        selected_organisation=selected_organisation,
     )
 
 
@@ -767,6 +817,10 @@ def assign_report(report_id):
     )
     if len(organisations) != len(ids):
         return jsonify({"error": "One or more organisations were not found."}), 400
+    if report.status == "Pending Review" and not organisations:
+        if request.is_json:
+            return jsonify({"error": "Select at least one organisation to confirm this report as a case."}), 400
+        return redirect(url_for("report_detail", report_id=report.id))
     report.organisations = organisations
     report.status = "Assigned" if organisations else "Pending Review"
     db.session.commit()

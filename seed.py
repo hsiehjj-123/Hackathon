@@ -5,7 +5,7 @@ from models import Report, db, utcnow
 DEMO_REPORTS = [
     {
         "minutes_ago": 12,
-        "reporter_name": "Marine Parade Town Council",
+        "reporter_name": "Organisation 1",
         "resident_name": "Mr. Tan Ah Kow",
         "address": "Blk 45 Marine Parade #05-12",
         "urgency_score": 9,

@@ -39,8 +39,8 @@
   };
 
   function scoreMeta(score) {
-    if (score >= 8) return { label: "Very urgent", bar: "bg-danger", text: "text-danger" };
-    if (score >= 4) return { label: "Urgent", bar: "bg-warning", text: "text-warning" };
+    if (score >= 7) return { label: "Urgent", bar: "bg-danger", text: "text-danger" };
+    if (score >= 4) return { label: "Needs follow-up", bar: "bg-warning", text: "text-warning" };
     return { label: "Low priority", bar: "bg-success", text: "text-success" };
   }
 
@@ -579,9 +579,22 @@
       });
   });
 
+  document.querySelectorAll("[data-confirm-assign-form]").forEach(function (form) {
+    form.addEventListener("submit", function (event) {
+      if (form.querySelectorAll('input[name="organisation_ids"]:checked').length === 0) {
+        event.preventDefault();
+        showToast("Select at least one organisation to confirm this report as a case.", "danger");
+      }
+    });
+  });
+
   var assignModal = document.getElementById("assignModal");
   if (assignModal) {
     var assignForm = document.getElementById("assignForm");
+    var assignModalTitle = document.getElementById("assignModalTitle");
+    var assignModalActionText = document.getElementById("assignModalActionText");
+    var assignModalSuffix = document.getElementById("assignModalSuffix");
+    var assignModalNote = document.getElementById("assignModalNote");
     var assignCaseLabel = document.getElementById("assignCaseLabel");
     var assignSubmit = document.getElementById("assignSubmitBtn");
     assignModal.addEventListener("show.bs.modal", function (event) {
@@ -589,21 +602,35 @@
       if (!trigger || !assignForm) return;
       var reportId = trigger.getAttribute("data-report-id");
       var assigned = (trigger.getAttribute("data-assigned-orgs") || "").split(",").filter(Boolean);
+      var confirming = trigger.getAttribute("data-report-status") === "Pending Review";
       assignForm.setAttribute("data-report-id", reportId);
+      assignForm.setAttribute("data-confirming", confirming ? "true" : "false");
+      if (assignModalTitle) assignModalTitle.textContent = confirming ? "Confirm as case and assign" : "Reassign case";
+      if (assignModalActionText) assignModalActionText.textContent = confirming ? "Confirm and assign report" : "Select which organisations should follow up case";
+      if (assignModalSuffix) assignModalSuffix.textContent = confirming ? "Choose one, several, or all four organisations." : "You can choose one, several, or all four.";
+      if (assignModalNote) assignModalNote.textContent = confirming ? "Select at least one organisation to confirm this report as a case." : "Clearing every box moves the case back to Pending Review.";
       if (assignCaseLabel) assignCaseLabel.textContent = "#" + reportId;
+      if (assignSubmit) {
+        assignSubmit.textContent = confirming ? "Confirm as case and assign" : "Save assignment";
+        assignSubmit.disabled = false;
+      }
       assignForm.querySelectorAll('input[name="organisation_ids"]').forEach(function (checkbox) {
         checkbox.checked = assigned.indexOf(checkbox.value) !== -1;
       });
-      if (assignSubmit) assignSubmit.disabled = false;
     });
     if (assignForm) {
       assignForm.addEventListener("submit", function (event) {
         event.preventDefault();
         var reportId = assignForm.getAttribute("data-report-id");
+        var confirming = assignForm.getAttribute("data-confirming") === "true";
         var ids = [];
         assignForm.querySelectorAll('input[name="organisation_ids"]:checked').forEach(function (checkbox) {
           ids.push(parseInt(checkbox.value, 10));
         });
+        if (confirming && ids.length === 0) {
+          showToast("Select at least one organisation to confirm this report as a case.", "danger");
+          return;
+        }
         if (assignSubmit) assignSubmit.disabled = true;
         fetch("/reports/" + reportId + "/assign", {
           method: "POST",
@@ -619,7 +646,7 @@
             });
           })
           .then(function () {
-            showToast("Assignment saved.", "success");
+            showToast(confirming ? "Report confirmed as a case and assigned." : "Assignment saved.", "success");
             window.location.reload();
           })
           .catch(function (err) {

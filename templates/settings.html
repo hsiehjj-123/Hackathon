@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Settings · ElderCare Connect{% endblock %}
+{% block title %}Settings · Elderconnect{% endblock %}
 
 {% block content %}
 <div class="page-heading mb-4">
@@ -67,7 +67,7 @@
         <ol class="small text-muted ps-3 mb-0 d-grid gap-2">
           <li>Coordinator or volunteer submits a free-text observation.</li>
           <li>Qwen extracts resident name, address, concerns and a 1-10 urgency score as strict JSON.</li>
-          <li>Scores 8-10 are <span class="text-danger fw-semibold">very urgent</span>; 4-7 need follow-up; 1-3 are low priority.</li>
+          <li>Scores 7-10 are <span class="text-danger fw-semibold">urgent</span>; 4-6 need follow-up; 1-3 are low priority.</li>
           <li>Every row exposes the AI reasoning so a human makes the final dispatch decision.</li>
         </ol>
       </div>

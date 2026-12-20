@@ -1,26 +1,34 @@
 {% extends "base.html" %}
 {% from "_macros.html" import status_badge, urgency_edit, signal_chips, status_actions, assignment_chips with context %}
 
-{% block title %}Active cases · ElderCare Connect{% endblock %}
+{% block title %}{% if selected_organisation %}{{ selected_organisation.name }} cases{% else %}Active cases{% endif %} · Elderconnect{% endblock %}
 
 {% block content %}
 <div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
   <div>
-    <h1 class="h3 mb-1">Active cases</h1>
-    <p class="text-muted mb-0">Open cases that need a volunteer visit, call or follow-up - highest urgency first.</p>
+    <h1 class="h3 mb-1">{% if selected_organisation %}{{ selected_organisation.name }} <span class="text-muted fw-normal">· Active cases</span>{% else %}Active cases{% endif %}</h1>
+    <p class="text-muted mb-0">{% if selected_organisation %}Open cases currently assigned to {{ selected_organisation.name }} - highest urgency first.{% else %}Open cases that need a volunteer visit, call or follow-up - highest urgency first.{% endif %}</p>
   </div>
-  <span class="badge text-bg-dark fs-6">{{ reports | length }} {{ 'matching' if search_query else 'open' }}</span>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    {% if selected_organisation %}
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('cases') }}">All active cases</a>
+    {% endif %}
+    <span class="badge text-bg-dark fs-6">{{ reports | length }} {{ 'matching' if search_query else 'open' }}</span>
+  </div>
 </div>
 
 <form class="case-search mb-4" method="get" action="{{ url_for('cases') }}" role="search">
   <label for="caseSearch" class="visually-hidden">Search active cases</label>
+  {% if selected_organisation %}
+  <input type="hidden" name="organisation" value="{{ selected_organisation.id }}">
+  {% endif %}
   <div class="input-group">
     <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
     <input class="form-control" id="caseSearch" type="search" name="q" value="{{ search_query }}"
            placeholder="Search by reporter, resident name or address" autocomplete="off">
     <button class="btn btn-primary" type="submit">Search</button>
     {% if search_query %}
-    <a class="btn btn-outline-secondary" href="{{ url_for('cases') }}">Clear</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('cases', organisation=selected_organisation.id) if selected_organisation else url_for('cases') }}">Clear</a>
     {% endif %}
   </div>
 </form>
@@ -68,8 +76,11 @@
   <div class="empty-state">
     <i class="bi bi-check2-circle fs-2 d-block mb-2"></i>
     {% if search_query %}
-    No active cases match &ldquo;{{ search_query }}&rdquo;.
-    <div class="mt-2"><a href="{{ url_for('cases') }}">Clear search</a></div>
+    No active cases{% if selected_organisation %} assigned to {{ selected_organisation.name }}{% endif %} match &ldquo;{{ search_query }}&rdquo;.
+    <div class="mt-2"><a href="{{ url_for('cases', organisation=selected_organisation.id) if selected_organisation else url_for('cases') }}">Clear search</a></div>
+    {% elif selected_organisation %}
+    No active cases assigned to {{ selected_organisation.name }}.
+    <div class="mt-2"><a href="{{ url_for('cases') }}">View all active cases</a></div>
     {% else %}
     No active cases. All caught up.
     {% endif %}

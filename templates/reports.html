@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import status_badge, urgency_edit, signal_chips, status_actions, assignment_chips with context %}
 
-{% block title %}All reports · ElderCare Connect{% endblock %}
+{% block title %}All reports · Elderconnect{% endblock %}
 
 {% block content %}
 <div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
@@ -16,15 +16,32 @@
 
 {% set filter_options = [
   ('all', 'All', counts.all),
-  ('critical', 'Very urgent', counts.critical),
-  ('urgent', 'Urgent', counts.urgent),
+  ('pending', 'To process', counts.pending),
+  ('critical', 'Urgent', counts.critical),
+  ('urgent', 'Needs follow-up', counts.urgent),
   ('low', 'Low', counts.low),
   ('active', 'Active', counts.active),
   ('resolved', 'Resolved', counts.resolved)
 ] %}
+<form class="case-search mb-3" method="get" action="{{ url_for('reports') }}" role="search">
+  <label for="reportSearch" class="visually-hidden">Search reports</label>
+  {% if current_filter != 'all' %}
+  <input type="hidden" name="filter" value="{{ current_filter }}">
+  {% endif %}
+  <div class="input-group">
+    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+    <input class="form-control" id="reportSearch" type="search" name="q" value="{{ search_query }}"
+           placeholder="Search by reporter, resident name or address" autocomplete="off">
+    <button class="btn btn-primary" type="submit">Search</button>
+    {% if search_query %}
+    <a class="btn btn-outline-secondary" href="{{ url_for('reports', filter=current_filter) if current_filter != 'all' else url_for('reports') }}">Clear</a>
+    {% endif %}
+  </div>
+</form>
+
 <div class="d-flex flex-wrap gap-2 mb-3">
   {% for key, label, count in filter_options %}
-  <a class="filter-chip {{ 'active' if current_filter == key }}" href="{{ url_for('reports', filter=key) }}">
+  <a class="filter-chip {{ 'active' if current_filter == key }}" href="{{ url_for('reports', filter=key, q=search_query) if search_query else url_for('reports', filter=key) }}">
     {{ label }} <span class="count">{{ count }}</span>
   </a>
   {% endfor %}
@@ -81,8 +98,13 @@
     {% else %}
     <div class="empty-state">
       <i class="bi bi-funnel fs-2 d-block mb-2"></i>
+      {% if search_query %}
+      No reports match &ldquo;{{ search_query }}&rdquo;{% if current_filter != 'all' %} in this filter{% endif %}.
+      <div class="mt-2"><a href="{{ url_for('reports', filter=current_filter) if current_filter != 'all' else url_for('reports') }}">Clear search</a></div>
+      {% else %}
       No reports match this filter.
       <div class="mt-2"><a href="{{ url_for('reports') }}">Clear filter</a></div>
+      {% endif %}
     </div>
     {% endif %}
   </div>

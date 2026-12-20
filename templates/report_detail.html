@@ -3,7 +3,7 @@
 
 {% set meta = urgency_meta(report.urgency_score) %}
 
-{% block title %}{{ report.resident_name or 'Report #' ~ report.id }} · ElderCare Connect{% endblock %}
+{% block title %}{{ report.resident_name or 'Report #' ~ report.id }} · Elderconnect{% endblock %}
 
 {% block content %}
 <nav class="small text-muted mb-2" aria-label="Breadcrumb">
@@ -78,7 +78,7 @@
             {% if report.urgency_score is not none %}
             <div class="fw-semibold mb-2">{{ report.urgency_score }}/10 · {{ meta.label }}</div>
             <div class="progress">
-              <div class="progress-bar {{ 'bg-danger' if report.urgency_score >= 8 else 'bg-warning' if report.urgency_score >= 4 else 'bg-success' }}"
+              <div class="progress-bar {{ 'bg-danger' if report.urgency_score >= 7 else 'bg-warning' if report.urgency_score >= 4 else 'bg-success' }}"
                    role="progressbar"
                    style="width: {{ [report.urgency_score * 10, 5] | max }}%"
                    aria-valuenow="{{ report.urgency_score }}"
@@ -213,9 +213,9 @@
         {% if report.status == 'Resolved' %}
         <p class="small text-muted mb-0"><i class="bi bi-check2-circle me-1 text-success"></i>This case is resolved.</p>
         {% else %}
-        <form method="post" action="{{ url_for('assign_report', report_id=report.id) }}">
-          <div class="detail-label mb-1">Assign to organisations</div>
-          <p class="small text-muted">Choose one, several or all organisations.</p>
+        <form method="post" action="{{ url_for('assign_report', report_id=report.id) }}"{% if report.status == 'Pending Review' %} data-confirm-assign-form{% endif %}>
+          <div class="detail-label mb-1">{% if report.status == 'Pending Review' %}Confirm as case and assign{% else %}Assign to organisations{% endif %}</div>
+          <p class="small text-muted">{% if report.status == 'Pending Review' %}Choose one, several or all organisations. This confirms the report as an active case assigned to them.{% else %}Choose one, several or all organisations.{% endif %}</p>
           {% for organisation in organisations %}
           <div class="form-check">
             <input class="form-check-input" type="checkbox" name="organisation_ids" value="{{ organisation.id }}" id="detailOrg{{ organisation.id }}" {{ 'checked' if organisation in report.organisations }}>
@@ -223,7 +223,7 @@
           </div>
           {% endfor %}
           <button type="submit" class="btn btn-primary w-100 mt-3">
-            <i class="bi bi-person-check me-1"></i>Save assignment
+            <i class="bi bi-person-check me-1"></i>{% if report.status == 'Pending Review' %}Confirm as case and assign{% else %}Save assignment{% endif %}
           </button>
         </form>
         <hr>

@@ -35,12 +35,12 @@
 {% macro status_actions(report) -%}
   {%- if report.status == 'Pending Review' -%}
     <div class="d-flex flex-wrap gap-1 justify-content-end">
-      <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#assignModal" data-report-id="{{ report.id }}" data-assigned-orgs="{{ report.organisations | map(attribute='id') | join(',') }}">Assign</button>
+      <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#assignModal" data-report-id="{{ report.id }}" data-report-status="{{ report.status }}" data-assigned-orgs="{{ report.organisations | map(attribute='id') | join(',') }}">Confirm as case and assign</button>
       <button class="btn btn-sm btn-outline-success" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Resolved">Resolve</button>
     </div>
   {%- elif report.status == 'Assigned' -%}
     <div class="d-flex flex-wrap gap-1 justify-content-end">
-      <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#assignModal" data-report-id="{{ report.id }}" data-assigned-orgs="{{ report.organisations | map(attribute='id') | join(',') }}">Reassign</button>
+      <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#assignModal" data-report-id="{{ report.id }}" data-report-status="{{ report.status }}" data-assigned-orgs="{{ report.organisations | map(attribute='id') | join(',') }}">Reassign</button>
       <button class="btn btn-sm btn-outline-success" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Resolved">Resolve</button>
     </div>
   {%- endif -%}
