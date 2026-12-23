@@ -138,13 +138,6 @@ body {
   font-size: 1.4rem;
 }
 
-.sidebar-footer {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  padding-top: 1rem;
-  font-size: 0.8rem;
-  color: #a9b8c9;
-}
-
 .org-account {
   padding: 0.65rem 0.75rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -158,20 +151,6 @@ body {
   color: #fff;
   font-weight: 600;
   font-size: 0.95rem;
-}
-
-.status-dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  flex: 0 0 auto;
-  border-radius: 999px;
-  background: #f59e0b;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
-}
-
-.status-dot.ok {
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.18);
 }
 
 /* Layout */
@@ -198,10 +177,6 @@ body {
   width: 280px;
   background: linear-gradient(180deg, #203044 0%, #182535 100%);
   color: #fff;
-}
-
-.sidebar-offcanvas .sidebar-footer {
-  margin-top: auto;
 }
 
 .page-heading h1 {
@@ -334,6 +309,73 @@ a.stat-card:focus-visible {
   background: #eef2f7;
   color: #334155;
   font-weight: 500;
+}
+
+/* All reports table: fixed column widths so Key signals cannot push Status off-screen */
+.reports-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.reports-table .col-logged { width: 10%; }
+.reports-table .col-reporter { width: 10%; }
+.reports-table .col-resident { width: 19%; }
+.reports-table .col-urgency { width: 9%; }
+.reports-table .col-signals { width: 14%; }
+.reports-table .col-reasoning { width: 15%; }
+.reports-table .col-status { width: 23%; }
+
+.reports-table > :not(caption) > * > * {
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+}
+
+.reports-table > :not(caption) > * > :first-child {
+  padding-left: 1rem;
+}
+
+.reports-table > :not(caption) > * > :last-child {
+  padding-right: 1rem;
+}
+
+.reports-table .badge {
+  font-size: 0.7rem;
+  padding: 0.3em 0.5em;
+}
+
+.report-logged {
+  font-size: 0.72rem;
+}
+
+.report-truncate {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-signals {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.report-signals .signal-badge {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reports-table .reasoning {
+  width: 100%;
+  max-width: 100%;
+}
+
+.report-status-cell .btn-sm {
+  font-size: 0.7rem;
+  padding: 0.2rem 0.4rem;
+  line-height: 1.25;
 }
 
 .ai-badge {

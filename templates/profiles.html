@@ -12,6 +12,13 @@
   <span class="badge text-bg-dark fs-6">{{ profiles | length }} profiles</span>
 </div>
 
+{% if request.args.get('deleted') %}
+<div class="alert alert-success" role="status">
+  <i class="bi bi-check-circle me-1"></i>
+  Profile deleted. Its linked reports were kept.
+</div>
+{% endif %}
+
 {% if profiles %}
 <div class="card">
   <div class="card-body px-0 py-0">
@@ -57,7 +64,7 @@
   <div class="empty-state">
     <i class="bi bi-person-vcard fs-2 d-block mb-2"></i>
     No elderly profiles yet.
-    <div class="mt-2">Profiles are created automatically when a report is submitted. Switch to User mode to register an elderly manually.</div>
+    <div class="mt-2">Profiles are created when a coordinator confirms and assigns a report. Switch to User mode to register an elderly manually.</div>
   </div>
 </div>
 {% endif %}

@@ -18,24 +18,18 @@
             <p class="text-muted small mb-0">DashScope · {{ ai_model }}</p>
             <p class="text-muted small mb-0 text-break">Endpoint · {{ dashscope_base_url }}</p>
           </div>
-          {% if ai_configured %}
-          <span class="badge text-bg-success">Connected</span>
+          {% if ai_test.ok %}
+          <span class="badge text-bg-success" id="aiStatusBadge">Connected</span>
+          {% elif ai_test.mode == 'demo' %}
+          <span class="badge text-bg-warning text-dark" id="aiStatusBadge">Demo mode</span>
           {% else %}
-          <span class="badge text-bg-warning text-dark">Demo mode</span>
+          <span class="badge text-bg-danger" id="aiStatusBadge">Connection failed</span>
           {% endif %}
         </div>
-        <p class="small text-muted mb-3">
-          {% if ai_configured %}
-          Reports are analysed by Qwen. Extracted JSON is validated and clamped before it reaches the database.
-          {% else %}
-          No DASHSCOPE_API_KEY found{% if not sdk_available %} and the dashscope SDK is missing{% endif %}.
-          Reports are triaged by a local heuristic so you can demo the full flow. Add a key to <code>.env</code> and restart to switch to Qwen.
-          {% endif %}
-        </p>
         <button class="btn btn-outline-primary btn-sm" id="testAiBtn" type="button">
           <i class="bi bi-plug me-1"></i>Test AI connection
         </button>
-        <div id="testAiResult" class="alert alert-light border mt-3 mb-0 d-none small" role="status"></div>
+        <div id="testAiResult" class="alert {{ 'alert-success' if ai_test.ok else ('alert-warning' if ai_test.mode == 'demo' else 'alert-danger') }} mt-3 mb-0 small" role="status">{{ ai_test_line }}</div>
       </div>
     </div>
   </div>
@@ -70,20 +64,6 @@
           <li>Scores 7-10 are <span class="text-danger fw-semibold">urgent</span>; 4-6 need follow-up; 1-3 are low priority.</li>
           <li>Every row exposes the AI reasoning so a human makes the final dispatch decision.</li>
         </ol>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-12 col-lg-6">
-    <div class="card h-100">
-      <div class="card-body">
-        <h2 class="h5 mb-3">Safeguards</h2>
-        <ul class="small text-muted ps-3 mb-0 d-grid gap-2">
-          <li>Only free-text welfare observations are stored - no NRIC or financial details.</li>
-          <li>AI output is normalised and clamped (score 1-10, max 5 concerns) before saving.</li>
-          <li>Human review is required for every dispatch decision (human-in-the-loop).</li>
-          <li>Secrets live in <code>.env</code>, which is git-ignored.</li>
-        </ul>
       </div>
     </div>
   </div>

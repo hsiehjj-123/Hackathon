@@ -46,6 +46,7 @@ class ElderlyProfile(db.Model):
     address = db.Column(db.String(200), nullable=False)
     address_en = db.Column(db.String(200), nullable=True)
     address_key = db.Column(db.String(200), nullable=True, index=True)
+    postal_unit_key = db.Column(db.String(40), nullable=True, index=True)
     name_key = db.Column(db.String(100), nullable=True, index=True)
     situation = db.Column(db.Text, nullable=True)
     concerns = db.Column(db.JSON, nullable=True)
@@ -81,6 +82,8 @@ class Report(db.Model):
     ai_reasoning = db.Column(db.Text, nullable=True)
     source_language = db.Column(db.String(50), nullable=True)
     translated_text = db.Column(db.Text, nullable=True)
+    voice_note_filename = db.Column(db.String(255), nullable=True)
+    voice_note_mime = db.Column(db.String(100), nullable=True)
 
     status = db.Column(db.String(50), nullable=False, default="Pending Review")
     profile_id = db.Column(

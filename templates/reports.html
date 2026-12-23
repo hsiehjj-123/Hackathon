@@ -51,30 +51,39 @@
   <div class="card-body px-0 py-0">
     {% if reports %}
     <div class="table-responsive">
-      <table class="table table-hover align-middle mb-0">
+      <table class="table table-hover align-middle mb-0 reports-table">
+        <colgroup>
+          <col class="col-logged">
+          <col class="col-reporter">
+          <col class="col-resident">
+          <col class="col-urgency">
+          <col class="col-signals">
+          <col class="col-reasoning">
+          <col class="col-status">
+        </colgroup>
         <thead>
           <tr>
-            <th class="ps-4">Logged</th>
+            <th class="ps-3">Logged</th>
             <th>Reporter</th>
             <th>Resident</th>
             <th>Urgency</th>
             <th>Key signals</th>
             <th>AI reasoning</th>
-            <th class="pe-4 text-end">Status</th>
+            <th class="pe-3 text-end">Status</th>
           </tr>
         </thead>
         <tbody>
           {% for report in reports %}
           <tr class="clickable-row" data-href="{{ url_for('report_detail', report_id=report.id) }}" title="Open report details">
-            <td class="ps-4 text-muted small text-nowrap">{{ report.created_at | time_ago }}</td>
-            <td class="small">{{ report.reporter_name }}</td>
+            <td class="ps-3 text-muted text-nowrap report-logged">{{ report.created_at | time_ago }}</td>
+            <td class="small"><span class="report-truncate" title="{{ report.reporter_name }}">{{ report.reporter_name }}</span></td>
             <td>
-              <a class="fw-semibold text-reset text-decoration-none" href="{{ url_for('report_detail', report_id=report.id) }}">{{ report.display_name or 'Unknown resident' }}</a>
-              <div class="small text-muted">{{ report.display_address }}</div>
+              <a class="fw-semibold text-reset text-decoration-none report-truncate" href="{{ url_for('report_detail', report_id=report.id) }}" title="{{ report.display_name or 'Unknown resident' }}">{{ report.display_name or 'Unknown resident' }}</a>
+              <div class="small text-muted report-truncate" title="{{ report.display_address }}">{{ report.display_address }}</div>
             </td>
             <td>{{ urgency_edit(report) }}</td>
             <td>
-              <div class="d-flex flex-wrap gap-1">
+              <div class="d-flex flex-wrap gap-1 report-signals">
                 {{ signal_chips(report.concerns, 3) }}
               </div>
             </td>
@@ -83,8 +92,8 @@
                 {{ report.ai_reasoning }}
               </span>
             </td>
-            <td class="pe-4 text-end">
-              <div class="d-flex flex-column align-items-end gap-2">
+            <td class="pe-3 text-end">
+              <div class="d-flex flex-column align-items-end gap-2 report-status-cell">
                 {{ status_badge(report.status) }}
                 {{ assignment_chips(report) }}
                 {{ status_actions(report) }}

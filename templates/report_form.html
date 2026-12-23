@@ -14,9 +14,6 @@
     <h1 class="h3 mb-1">Log a welfare report</h1>
     <p class="text-muted mb-0">Provide us with any details you know. Qwen AI will assess urgency for the coordinator team.</p>
   </div>
-  <a class="btn btn-outline-secondary" href="{{ url_for('index') if mode == 'admin' else url_for('user_home') }}">
-    <i class="bi bi-arrow-left me-1"></i>Back
-  </a>
 </div>
 
 <div class="row g-3">
@@ -27,7 +24,7 @@
           <div class="detail-label mb-0"><i class="bi bi-mic me-1"></i>Voice note</div>
           <span class="badge text-bg-light border" id="voiceStatus">Optional</span>
         </div>
-        <p class="small text-muted mb-3">Record in any language. Qwen will transcribe it, detect the language and fill in the fields below for you to review before submitting.</p>
+        <p class="small text-muted mb-3">Record in any language. Qwen will transcribe it, detect the language and fill in the fields below for you to review before submitting. The recording is saved with the report so coordinators can listen to it.</p>
         <div class="d-flex flex-wrap align-items-center gap-2">
           <button type="button" class="btn btn-outline-danger" id="recordVoiceBtn">
             <i class="bi bi-mic-fill me-1"></i>Start recording
@@ -70,9 +67,30 @@
               <input type="text" class="form-control" id="resident_name" name="resident_name" maxlength="100" placeholder="e.g. Mdm Lim Siew Lan" required>
             </div>
             <div class="col-12">
-              <label for="address" class="form-label">Resident's address</label>
-              <input type="text" class="form-control" id="address" name="address" maxlength="200" placeholder="e.g. Blk 12 Bedok North Ave 3 #04-21" required>
-              <div class="form-text">Please provide the exact and accurate address, including block, street and unit number. This will be very helpful for matching the report to the right elderly profile.</div>
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label for="block_number" class="form-label">Blk Number</label>
+                  <input type="text" class="form-control" id="block_number" name="block_number" maxlength="12" placeholder="e.g. 12" required>
+                </div>
+                <div class="col-md-8">
+                  <label for="street_name" class="form-label">Street Name</label>
+                  <input type="text" class="form-control" id="street_name" name="street_name" maxlength="120" placeholder="e.g. Bedok North Ave 3" required>
+                </div>
+                <div class="col-md-6">
+                  <label for="unit_number" class="form-label">Unit Number</label>
+                  <div class="input-group">
+                    <span class="input-group-text">#</span>
+                    <input type="text" class="form-control" id="unit_number" name="unit_number" maxlength="10" placeholder="e.g. 04-21" pattern="#?[0-9]{1,3}-[0-9]{1,4}[A-Za-z]?" title="Enter the unit number as level-unit, for example 04-21" required>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label for="postal_code" class="form-label">Postal Code</label>
+                  <input type="text" class="form-control" id="postal_code" name="postal_code" maxlength="6" inputmode="numeric" placeholder="e.g. 460012" pattern="[0-9]{6}" title="Enter the 6-digit Singapore postal code">
+                </div>
+                <div class="col-12">
+                  <div class="form-text">Please fill in all 4 fields. Example: Blk 12 Bedok North Ave 3 #04-21 Singapore 460012. This helps match the report to the right elderly profile.</div>
+                </div>
+              </div>
             </div>
             <div class="col-md-6">
               <label for="incident_time" class="form-label">When did it happen?</label>
@@ -88,7 +106,7 @@
           </div>
           <div class="form-check my-3">
             <input class="form-check-input" type="checkbox" id="consentCheck" name="consent">
-            <label class="form-check-label small" for="consentCheck">I confirm this report is made in the interest of the person's safety (PDPA exception for emergency care).</label>
+            <label class="form-check-label small" for="consentCheck">I confirm this report is made in the interest of the person's safety.</label>
           </div>
           <button type="submit" class="btn btn-primary w-100" id="submitReportBtn">
             <span class="spinner-border spinner-border-sm d-none me-2" id="submitSpinner" role="status" aria-hidden="true"></span>

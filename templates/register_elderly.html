@@ -49,10 +49,34 @@
                      value="{{ request.form.get('name', '') }}" placeholder="e.g. Mr. Tan Ah Kow" required>
             </div>
             <div class="col-12">
-              <label for="address" class="form-label">Resident's address</label>
-              <input type="text" class="form-control" id="address" name="address" maxlength="200"
-                     value="{{ request.form.get('address', '') }}" placeholder="e.g. Blk 45 Marine Parade #05-12" required>
-              <div class="form-text">Please provide the exact and accurate address, including block, street and unit number. This will be very helpful for matching the report to the right elderly profile.</div>
+              <div class="row g-3">
+                <div class="col-md-4">
+                  <label for="block_number" class="form-label">Blk Number</label>
+                  <input type="text" class="form-control" id="block_number" name="block_number" maxlength="12"
+                         value="{{ request.form.get('block_number', '') }}" placeholder="e.g. 12" required>
+                </div>
+                <div class="col-md-8">
+                  <label for="street_name" class="form-label">Street Name</label>
+                  <input type="text" class="form-control" id="street_name" name="street_name" maxlength="120"
+                         value="{{ request.form.get('street_name', '') }}" placeholder="e.g. Bedok North Ave 3" required>
+                </div>
+                <div class="col-md-6">
+                  <label for="unit_number" class="form-label">Unit Number</label>
+                  <div class="input-group">
+                    <span class="input-group-text">#</span>
+                    <input type="text" class="form-control" id="unit_number" name="unit_number" maxlength="10"
+                           value="{{ request.form.get('unit_number', '') }}" placeholder="e.g. 04-21" pattern="#?[0-9]{1,3}-[0-9]{1,4}[A-Za-z]?" title="Enter the unit number as level-unit, for example 04-21" required>
+                  </div>
+                </div>
+                <div class="col-md-6">
+                  <label for="postal_code" class="form-label">Postal Code</label>
+                  <input type="text" class="form-control" id="postal_code" name="postal_code" maxlength="6" inputmode="numeric"
+                         value="{{ request.form.get('postal_code', '') }}" placeholder="e.g. 460012" pattern="[0-9]{6}" title="Enter the 6-digit Singapore postal code">
+                </div>
+                <div class="col-12">
+                  <div class="form-text">Please fill in all 4 fields. Example: Blk 12 Bedok North Ave 3 #04-21 Singapore 460012. This helps match the report to the right elderly profile.</div>
+                </div>
+              </div>
             </div>
             <div class="col-12">
               <label for="situation" class="form-label">Current situation / problems</label>
@@ -85,7 +109,7 @@
     <div class="card">
       <div class="card-body">
         <div class="detail-label mb-2">You do not have to register first</div>
-        <p class="small text-muted mb-0">Submitting a report also creates a profile automatically. Registration is useful when you already know the resident before any incident happens.</p>
+        <p class="small text-muted mb-0">Submitting a report does not create a profile immediately. A coordinator creates or updates the profile when they confirm and assign the report. Registration is useful when you already know the resident before any incident happens.</p>
       </div>
     </div>
   </div>

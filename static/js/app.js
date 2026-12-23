@@ -416,10 +416,13 @@
         .then(function (payload) {
           var fields = payload.fields || {};
           var residentInput = document.getElementById("resident_name");
-          var addressInput = document.getElementById("address");
+          var blockInput = document.getElementById("block_number");
+          var streetInput = document.getElementById("street_name");
+          var unitInput = document.getElementById("unit_number");
+          var postalInput = document.getElementById("postal_code");
           var observationInput = document.getElementById("report_text");
           var incidentInput = document.getElementById("incident_time");
-          var hasExisting = [residentInput, addressInput, observationInput].some(function (el) {
+          var hasExisting = [residentInput, blockInput, streetInput, unitInput, postalInput, observationInput].some(function (el) {
             return el && el.value.trim();
           });
           var shouldFill = true;
@@ -430,7 +433,10 @@
           }
           if (shouldFill) {
             if (fields.resident_name && residentInput) residentInput.value = fields.resident_name;
-            if (fields.address && addressInput) addressInput.value = fields.address;
+            if (fields.block_number && blockInput) blockInput.value = fields.block_number;
+            if (fields.street_name && streetInput) streetInput.value = fields.street_name;
+            if (fields.unit_number && unitInput) unitInput.value = fields.unit_number.replace(/^#\s*/, "");
+            if (fields.postal_code && postalInput) postalInput.value = fields.postal_code;
             if (fields.observation && observationInput) observationInput.value = fields.observation;
             if (fields.incident_time && incidentInput) incidentInput.value = fields.incident_time;
           }
@@ -507,10 +513,17 @@
         form.reportValidity();
         return;
       }
+      var formData = new FormData(form);
+      if (typeof voiceBlob !== "undefined" && voiceBlob && voiceBlob.size) {
+        var voiceExtension = "webm";
+        if (voiceBlob.type.indexOf("ogg") !== -1) voiceExtension = "ogg";
+        else if (voiceBlob.type.indexOf("mp4") !== -1) voiceExtension = "m4a";
+        formData.append("voice_note", voiceBlob, "voice-note." + voiceExtension);
+      }
       setLoading(true);
       fetch(form.getAttribute("action") || "/submit_report", {
         method: "POST",
-        body: new FormData(form),
+        body: formData,
         headers: { "X-Requested-With": "fetch" }
       })
         .then(function (res) {
@@ -550,12 +563,8 @@
     if (row) window.location.href = row.getAttribute("data-href");
   });
 
-  document.addEventListener("click", function (event) {
-    var btn = event.target.closest("[data-status-action]");
-    if (!btn) return;
-    var reportId = btn.getAttribute("data-report-id");
-    var status = btn.getAttribute("data-status");
-    btn.disabled = true;
+  function updateReportStatus(btn, reportId, status) {
+    if (btn) btn.disabled = true;
     fetch("/reports/" + reportId + "/status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -575,15 +584,49 @@
       })
       .catch(function (err) {
         showToast(err.message || "Could not update this case.", "danger");
-        btn.disabled = false;
+        if (btn) btn.disabled = false;
       });
+  }
+
+  document.addEventListener("click", function (event) {
+    var btn = event.target.closest("[data-status-action]");
+    if (!btn) return;
+    var reportId = btn.getAttribute("data-report-id");
+    var status = btn.getAttribute("data-status");
+    if (status === "Resolved") {
+      var resolveModal = document.getElementById("resolveModal");
+      if (resolveModal) {
+        var resolveConfirmBtn = document.getElementById("resolveConfirmBtn");
+        var resolveCaseLabel = document.getElementById("resolveCaseLabel");
+        if (resolveCaseLabel) resolveCaseLabel.textContent = "#" + reportId;
+        if (resolveConfirmBtn) {
+          resolveConfirmBtn.setAttribute("data-report-id", reportId);
+          resolveConfirmBtn.disabled = false;
+        }
+        bootstrap.Modal.getOrCreateInstance(resolveModal).show();
+        return;
+      }
+    }
+    updateReportStatus(btn, reportId, status);
   });
 
-  document.querySelectorAll("[data-confirm-assign-form]").forEach(function (form) {
+  var resolveConfirmBtnEl = document.getElementById("resolveConfirmBtn");
+  if (resolveConfirmBtnEl) {
+    resolveConfirmBtnEl.addEventListener("click", function () {
+      var reportId = resolveConfirmBtnEl.getAttribute("data-report-id");
+      if (!reportId) return;
+      updateReportStatus(resolveConfirmBtnEl, reportId, "Resolved");
+    });
+  }
+
+  document.querySelectorAll("[data-require-org-form]").forEach(function (form) {
     form.addEventListener("submit", function (event) {
       if (form.querySelectorAll('input[name="organisation_ids"]:checked').length === 0) {
         event.preventDefault();
-        showToast("Select at least one organisation to confirm this report as a case.", "danger");
+        showToast(
+          form.getAttribute("data-require-org-error") || "Select at least one organisation.",
+          "danger"
+        );
       }
     });
   });
@@ -605,13 +648,13 @@
       var confirming = trigger.getAttribute("data-report-status") === "Pending Review";
       assignForm.setAttribute("data-report-id", reportId);
       assignForm.setAttribute("data-confirming", confirming ? "true" : "false");
-      if (assignModalTitle) assignModalTitle.textContent = confirming ? "Confirm as case and assign" : "Reassign case";
+      if (assignModalTitle) assignModalTitle.textContent = confirming ? "Confirm and assign" : "Reassign case";
       if (assignModalActionText) assignModalActionText.textContent = confirming ? "Confirm and assign report" : "Select which organisations should follow up case";
       if (assignModalSuffix) assignModalSuffix.textContent = confirming ? "Choose one, several, or all four organisations." : "You can choose one, several, or all four.";
       if (assignModalNote) assignModalNote.textContent = confirming ? "Select at least one organisation to confirm this report as a case." : "Clearing every box moves the case back to Pending Review.";
       if (assignCaseLabel) assignCaseLabel.textContent = "#" + reportId;
       if (assignSubmit) {
-        assignSubmit.textContent = confirming ? "Confirm as case and assign" : "Save assignment";
+        assignSubmit.textContent = confirming ? "Confirm and assign" : "Save assignment";
         assignSubmit.disabled = false;
       }
       assignForm.querySelectorAll('input[name="organisation_ids"]').forEach(function (checkbox) {
@@ -726,9 +769,25 @@
         })
         .then(function (payload) {
           if (!box) return;
-          box.classList.remove("alert-light");
-          box.classList.add(payload.ok ? "alert-success" : "alert-warning");
-          box.textContent = payload.message || (payload.ok ? "Connection OK." : "Connection failed.");
+          box.classList.remove("alert-light", "alert-success", "alert-warning", "alert-danger");
+          box.classList.add(
+            payload.ok ? "alert-success" : payload.mode === "demo" ? "alert-warning" : "alert-danger"
+          );
+          box.textContent = payload.line || payload.message || (payload.ok ? "Connection OK." : "Connection failed.");
+          var badge = document.getElementById("aiStatusBadge");
+          if (badge) {
+            badge.classList.remove("text-bg-success", "text-bg-warning", "text-bg-danger", "text-dark");
+            if (payload.ok) {
+              badge.classList.add("text-bg-success");
+              badge.textContent = "Connected";
+            } else if (payload.mode === "demo") {
+              badge.classList.add("text-bg-warning", "text-dark");
+              badge.textContent = "Demo mode";
+            } else {
+              badge.classList.add("text-bg-danger");
+              badge.textContent = "Connection failed";
+            }
+          }
         })
         .catch(function (err) {
           if (!box) return;

@@ -1,8 +1,15 @@
 AI-assisted triage for elderly welfare reports. A coordinator (town council, neighbour, volunteer) submits an unstructured observation; Qwen extracts the resident, address, concerns and a 1-10 urgency score, and the dashboard ranks cases for human follow-up.
 
-<!-- abc -->
+
 
 Never commit `.env` or paste real keys into `.env.example`.
+
+## Safeguards
+
+- Only free-text welfare observations are stored - no NRIC or financial details.
+- AI output is normalised and clamped (score 1-10, max 5 concerns) before saving.
+- Human review is required for every dispatch decision (human-in-the-loop).
+- Secrets live in `.env`, which is git-ignored.
 
 ### Switch to PostgreSQL
 

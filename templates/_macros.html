@@ -18,7 +18,7 @@
 
 {% macro signal_chips(concerns, limit=3) -%}
   {%- for concern in (concerns or [])[:limit] -%}
-    <span class="badge signal-badge">{{ concern }}</span>
+    <span class="badge signal-badge" title="{{ concern }}">{{ concern }}</span>
   {%- endfor -%}
 {%- endmacro %}
 
@@ -35,7 +35,7 @@
 {% macro status_actions(report) -%}
   {%- if report.status == 'Pending Review' -%}
     <div class="d-flex flex-wrap gap-1 justify-content-end">
-      <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#assignModal" data-report-id="{{ report.id }}" data-report-status="{{ report.status }}" data-assigned-orgs="{{ report.organisations | map(attribute='id') | join(',') }}">Confirm as case and assign</button>
+      <button class="btn btn-sm btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#assignModal" data-report-id="{{ report.id }}" data-report-status="{{ report.status }}" data-assigned-orgs="{{ report.organisations | map(attribute='id') | join(',') }}">Confirm and assign</button>
       <button class="btn btn-sm btn-outline-success" type="button" data-status-action data-report-id="{{ report.id }}" data-status="Resolved">Resolve</button>
     </div>
   {%- elif report.status == 'Assigned' -%}

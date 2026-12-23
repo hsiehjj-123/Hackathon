@@ -82,19 +82,6 @@
 </form>
 {% endmacro %}
 
-{% macro ai_status_footer(configured, model) %}
-<div class="sidebar-footer mt-auto">
-  <div class="d-flex align-items-center gap-2">
-    <span class="status-dot {{ 'ok' if configured }}"></span>
-    <div>
-      <div class="fw-semibold text-white">{{ 'Qwen AI connected' if configured else 'Demo mode' }}</div>
-      <div class="small">{{ model if configured else 'Add DASHSCOPE_API_KEY' }}</div>
-    </div>
-  </div>
-  <div class="small mt-3 opacity-75">Elderconnect · hackathon build</div>
-</div>
-{% endmacro %}
-
 <div class="app-shell">
   <aside class="sidebar d-none d-md-flex flex-column p-3">
     <a class="sidebar-brand" href="{{ url_for('user_home') if mode == 'user' else url_for('index') }}">
@@ -107,7 +94,6 @@
     {{ mode_switch(mode) }}
     {{ account_box(current_organisation, mode) }}
     <nav>{{ nav_items(active_endpoint, mode, current_organisation) }}</nav>
-    {{ ai_status_footer(ai_configured, ai_model) }}
   </aside>
 
   <div class="offcanvas offcanvas-start sidebar-offcanvas" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
@@ -119,7 +105,6 @@
       {{ mode_switch(mode) }}
       {{ account_box(current_organisation, mode) }}
       <nav>{{ nav_items(active_endpoint, mode, current_organisation) }}</nav>
-      {{ ai_status_footer(ai_configured, ai_model) }}
     </div>
   </div>
 
@@ -142,7 +127,7 @@
     <div class="modal-content">
       <form id="assignForm">
         <div class="modal-header">
-          <h2 class="modal-title h5" id="assignModalLabel"><i class="bi bi-person-check me-1"></i><span id="assignModalTitle">Confirm as case and assign</span></h2>
+          <h2 class="modal-title h5" id="assignModalLabel"><i class="bi bi-person-check me-1"></i><span id="assignModalTitle">Confirm and assign</span></h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="modal-body">
@@ -161,7 +146,7 @@
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="assignSubmitBtn">Confirm as case and assign</button>
+          <button type="submit" class="btn btn-primary" id="assignSubmitBtn">Confirm and assign</button>
         </div>
       </form>
     </div>
@@ -193,6 +178,27 @@
           <button type="submit" class="btn btn-primary" id="urgencySubmitBtn">Save urgency</button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+{% if mode == 'admin' and current_organisation %}
+<div class="modal fade" id="resolveModal" tabindex="-1" aria-labelledby="resolveModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="resolveModalLabel"><i class="bi bi-check2-circle me-1"></i>Resolve case</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small mb-0">Mark report <span class="fw-semibold" id="resolveCaseLabel"></span> as resolved?</p>
+        <p class="small text-muted mt-2 mb-0">It will move to Resolved reports. You can reopen it later from the resolved report page.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success" id="resolveConfirmBtn">Resolve case</button>
+      </div>
     </div>
   </div>
 </div>

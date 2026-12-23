@@ -1,16 +1,22 @@
 import os
 import re
 import tempfile
+import threading
+import time
 from datetime import datetime, timezone
 from functools import wraps
+from uuid import uuid4
 
+import requests
 from dotenv import load_dotenv
 from flask import (
     Flask,
+    abort,
     jsonify,
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
@@ -43,6 +49,9 @@ app.config["SQLALCHEMY_DATABASE_URI"] = os.getenv("DATABASE_URL", "sqlite:///eld
 app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 os.makedirs(app.instance_path, exist_ok=True)
+VOICE_NOTES_DIR = os.path.join(app.instance_path, "voice_notes")
+os.makedirs(VOICE_NOTES_DIR, exist_ok=True)
+MAX_AUDIO_BYTES = 10 * 1024 * 1024
 db.init_app(app)
 
 ACTIVE_STATUSES = ("Assigned",)
@@ -77,6 +86,52 @@ ALLOWED_AUDIO_EXTENSIONS = {
     "webm", "ogg", "wav", "mp3", "m4a", "mp4", "aac", "flac", "amr", "opus",
 }
 
+VOICE_EXTENSION_MIMES = {
+    "webm": "audio/webm",
+    "ogg": "audio/ogg",
+    "wav": "audio/wav",
+    "mp3": "audio/mpeg",
+    "m4a": "audio/mp4",
+    "mp4": "audio/mp4",
+    "aac": "audio/aac",
+    "flac": "audio/flac",
+    "amr": "audio/amr",
+    "opus": "audio/ogg",
+}
+
+
+def voice_upload_extension(upload):
+    mime = (upload.mimetype or "").split(";")[0].strip().lower()
+    extension = VOICE_MIME_EXTENSIONS.get(mime, "")
+    if not extension:
+        extension = os.path.splitext(upload.filename)[1].lower().lstrip(".")
+    return extension
+
+
+def remove_voice_note_file(filename):
+    if not filename:
+        return
+    try:
+        os.remove(os.path.join(VOICE_NOTES_DIR, os.path.basename(filename)))
+    except OSError:
+        pass
+
+
+def save_voice_note(upload):
+    extension = voice_upload_extension(upload)
+    if extension not in ALLOWED_AUDIO_EXTENSIONS:
+        raise ValueError("Unsupported audio format. Record with Chrome, Edge or Firefox.")
+    filename = f"{uuid4().hex}.{extension}"
+    path = os.path.join(VOICE_NOTES_DIR, filename)
+    try:
+        upload.save(path)
+        if os.path.getsize(path) > MAX_AUDIO_BYTES:
+            raise ValueError("Recording is too large. Keep it under 10 MB.")
+    except Exception:
+        remove_voice_note_file(filename)
+        raise
+    return filename, VOICE_EXTENSION_MIMES.get(extension, "application/octet-stream")
+
 
 def api_key():
     return os.getenv("DASHSCOPE_API_KEY", "").strip()
@@ -84,6 +139,47 @@ def api_key():
 
 def ai_configured():
     return bool(api_key()) and DASHSCOPE_AVAILABLE
+
+
+_ai_test_lock = threading.Lock()
+_ai_test_state = {
+    "ok": False,
+    "mode": "unknown",
+    "message": "AI connection has not been tested yet.",
+    "checked_at": "",
+}
+
+
+def run_ai_connection_test():
+    key = api_key()
+    if not key:
+        ok = False
+        mode = "demo"
+        message = "No DASHSCOPE_API_KEY configured - the app is running in demo mode with local heuristics."
+    else:
+        ok, message = check_qwen(key)
+        mode = "qwen" if ok else "error"
+    state = {
+        "ok": ok,
+        "mode": mode,
+        "message": message,
+        "checked_at": datetime.now().strftime("%d %b %Y, %H:%M:%S"),
+    }
+    with _ai_test_lock:
+        _ai_test_state.update(state)
+    return state
+
+
+def get_ai_test_state():
+    with _ai_test_lock:
+        return dict(_ai_test_state)
+
+
+def ai_test_line(state):
+    message = (state.get("message") or "").strip().rstrip(".")
+    if not state.get("checked_at"):
+        return message
+    return f"{message}. Last checked: {state['checked_at']}" if message else ""
 
 
 def current_mode():
@@ -156,17 +252,311 @@ def is_unknown(value):
     return (value or "").strip().lower() in UNKNOWN_VALUES
 
 
+POSTAL_LOOKUP_TIMEOUT = (2, 4)
+POSTAL_LOOKUP_USER_AGENT = "Elderconnect/1.0 (welfare-report triage)"
+ONE_MAP_TOKEN_URL = "https://www.onemap.gov.sg/api/auth/post/getToken"
+ONE_MAP_SEARCH_URL = "https://www.onemap.gov.sg/api/common/elastic/search"
+PHOTON_SEARCH_URL = "https://photon.komoot.io/api/"
+STREET_ABBREVIATIONS = {
+    "ave": "avenue",
+    "av": "avenue",
+    "st": "street",
+    "rd": "road",
+    "cres": "crescent",
+    "dr": "drive",
+    "lor": "lorong",
+    "cl": "close",
+    "ter": "terrace",
+    "pl": "place",
+    "pk": "park",
+    "sq": "square",
+    "hts": "heights",
+    "bt": "bukit",
+    "kg": "kampong",
+    "jln": "jalan",
+    "upp": "upper",
+    "nth": "north",
+    "sth": "south",
+}
+_one_map_cache = {"token": "", "expires_at": 0.0}
+
+
 def normalise_key(value):
-    key = re.sub(r"[^a-z0-9]+", " ", (value or "").lower())
+    key = re.sub(r"[^a-z0-9]+", " ", ("" if value is None else str(value)).lower())
     key = re.sub(r"\bblk\b", "block", key)
     return re.sub(r"\s+", " ", key).strip()
 
 
+def extract_postal_code(value):
+    match = re.search(r"(?<!\d)(\d{6})(?!\d)", value or "")
+    return match.group(1) if match else ""
+
+
+def unit_match_key(value):
+    text_value = value or ""
+    match = re.search(
+        r"#\s*(\d{1,3})\s*-\s*(\d{1,4})\s*([A-Za-z]?)(?![A-Za-z0-9])", text_value
+    )
+    if not match:
+        match = re.search(
+            r"(?<![\d-])(\d{1,3})\s*-\s*(\d{1,4})([A-Za-z]?)(?![\dA-Za-z-])",
+            text_value,
+        )
+    if not match:
+        return ""
+    level, unit, suffix = match.groups()
+    return f"{int(level):02d}-{int(unit)}{suffix.lower()}"
+
+
+def postal_unit_key(value):
+    postal_code = extract_postal_code(value)
+    unit_key = unit_match_key(value)
+    if not (postal_code and unit_key):
+        return ""
+    return f"{postal_code}|{unit_key}"
+
+
+def address_match_key(value):
+    # Secondary key: block + street + unit. Postal codes are excluded so older
+    # profiles without a postal code still match reports that include one.
+    without_postal = re.sub(r"\bsingapore\s*\d{6}\b", " ", value or "", flags=re.I)
+    without_postal = re.sub(r"(?<!\d)\d{6}(?!\d)", " ", without_postal)
+    return normalise_key(without_postal)
+
+
+def address_match_keys(value):
+    keys = [address_match_key(value), normalise_key(value)]
+    return [key for index, key in enumerate(keys) if key and key not in keys[:index]]
+
+
+def normalise_block_number(value):
+    text_value = "" if value is None else str(value)
+    return re.sub(r"[^a-z0-9]+", "", text_value.lower())
+
+
+def normalise_street_name(value):
+    return " ".join(
+        STREET_ABBREVIATIONS.get(word, word) for word in normalise_key(value).split()
+    )
+
+
+def street_names_match(left, right):
+    left_key = normalise_street_name(left)
+    right_key = normalise_street_name(right)
+    if not (left_key and right_key):
+        return False
+    if left_key == right_key:
+        return True
+    # OSM and OneMap sometimes reverse road names, e.g. "Lorong 4 Toa Payoh".
+    return sorted(left_key.split()) == sorted(right_key.split())
+
+
+def _one_map_token():
+    token = os.getenv("ONEMAP_TOKEN", "").strip()
+    if token:
+        return token
+    now = time.time()
+    if _one_map_cache["token"] and _one_map_cache["expires_at"] > now + 60:
+        return _one_map_cache["token"]
+    email = os.getenv("ONEMAP_EMAIL", "").strip()
+    password = os.getenv("ONEMAP_PASSWORD", "")
+    if not (email and password):
+        return ""
+    try:
+        response = requests.post(
+            ONE_MAP_TOKEN_URL,
+            json={"email": email, "password": password},
+            timeout=POSTAL_LOOKUP_TIMEOUT,
+        )
+        response.raise_for_status()
+        payload = response.json()
+    except (requests.RequestException, ValueError, TypeError):
+        return ""
+    token = str(payload.get("access_token") or "").strip()
+    if not token:
+        return ""
+    try:
+        expires_at = float(payload.get("expiry_timestamp") or 0)
+    except (TypeError, ValueError):
+        expires_at = 0.0
+    if expires_at > 1e11:
+        expires_at /= 1000
+    if expires_at <= now:
+        expires_at = now + 3600
+    _one_map_cache["token"] = token
+    _one_map_cache["expires_at"] = expires_at
+    return token
+
+
+def _lookup_postal_one_map(block_number, street_name):
+    block_key = normalise_block_number(block_number)
+    for attempt in range(2):
+        token = _one_map_token()
+        if not token:
+            return ""
+        try:
+            response = requests.get(
+                ONE_MAP_SEARCH_URL,
+                params={
+                    "searchVal": f"Blk {block_number} {street_name}",
+                    "returnGeom": "N",
+                    "getAddrDetails": "Y",
+                    "pageNum": 1,
+                },
+                headers={"Authorization": f"Bearer {token}"},
+                timeout=POSTAL_LOOKUP_TIMEOUT,
+            )
+        except requests.RequestException:
+            return ""
+        if attempt == 0 and response.status_code in (401, 403):
+            # Cached email/password tokens expire after a few days; refresh once.
+            if not os.getenv("ONEMAP_TOKEN", "").strip():
+                _one_map_cache.update(token="", expires_at=0.0)
+                continue
+            return ""
+        try:
+            response.raise_for_status()
+            results = response.json().get("results") or []
+        except (requests.RequestException, ValueError, AttributeError):
+            return ""
+        for result in results:
+            if normalise_block_number(result.get("BLK_NO")) != block_key:
+                continue
+            if not street_names_match(result.get("ROAD_NAME"), street_name):
+                continue
+            postal_code = extract_postal_code(
+                str(result.get("POSTAL") or result.get("ADDRESS") or "")
+            )
+            if postal_code:
+                return postal_code
+        return ""
+    return ""
+
+
+def _lookup_postal_photon(block_number, street_name):
+    block_key = normalise_block_number(block_number)
+    try:
+        response = requests.get(
+            PHOTON_SEARCH_URL,
+            params={
+                "q": f"Blk {block_number} {street_name} Singapore",
+                "limit": 10,
+                "lang": "en",
+            },
+            headers={"User-Agent": POSTAL_LOOKUP_USER_AGENT},
+            timeout=POSTAL_LOOKUP_TIMEOUT,
+        )
+        response.raise_for_status()
+        features = response.json().get("features") or []
+    except (requests.RequestException, ValueError, AttributeError):
+        return ""
+    for feature in features:
+        properties = feature.get("properties") or {}
+        country = str(properties.get("countrycode") or "").upper()
+        if country and country != "SG":
+            continue
+        if normalise_block_number(properties.get("housenumber")) != block_key:
+            continue
+        if not street_names_match(properties.get("street"), street_name):
+            continue
+        postal_code = extract_postal_code(str(properties.get("postcode") or ""))
+        if postal_code:
+            return postal_code
+    return ""
+
+
+def lookup_postal_code(block_number, street_name):
+    if not (
+        normalise_block_number(block_number)
+        and normalise_street_name(street_name)
+    ):
+        return ""
+    postal_code = _lookup_postal_one_map(block_number, street_name)
+    if postal_code:
+        return postal_code
+    return _lookup_postal_photon(block_number, street_name)
+
+
+def find_profile_by_address(address):
+    primary_key = postal_unit_key(address)
+    if primary_key:
+        profile = ElderlyProfile.query.filter(
+            ElderlyProfile.postal_unit_key == primary_key
+        ).first()
+        if profile:
+            return profile
+    keys = address_match_keys(address)
+    if not keys:
+        return None
+    return ElderlyProfile.query.filter(ElderlyProfile.address_key.in_(keys)).first()
+
+
+def compose_address(block_number, street_name, unit_number, postal_code):
+    address = f"Blk {block_number} {street_name} #{unit_number}"
+    if postal_code:
+        address += f" Singapore {postal_code}"
+    return address
+
+
+def parse_address_text(address):
+    match = re.match(
+        r"^\s*(?:blk|block)\.?\s*([A-Za-z0-9]+)\s+(.+?)\s*#\s*"
+        r"(\d{1,3}\s*-\s*\d{1,4}[A-Za-z]?)"
+        r"(?:\s*,?\s*singapore(?:\s+(\d{6}))?)?\s*$",
+        (address or "").strip(),
+        flags=re.I,
+    )
+    if not match:
+        return None
+    block_number, street_name, unit_number, postal_code = match.groups()
+    street_name = re.sub(r"\s+", " ", street_name.strip().rstrip(",")).strip()
+    unit_number = re.sub(r"\s*-\s*", "-", unit_number)
+    return block_number, street_name, unit_number, postal_code or ""
+
+
+def with_auto_postal(address):
+    if extract_postal_code(address):
+        return address
+    parts = parse_address_text(address)
+    if not parts:
+        return address
+    block_number, street_name, unit_number, _postal_code = parts
+    postal_code = lookup_postal_code(block_number, street_name)
+    if not postal_code:
+        return address
+    return compose_address(block_number, street_name, unit_number, postal_code)
+
+
+def parse_address_form(form):
+    block_number = re.sub(
+        r"^(?:blk|block)\.?\s*",
+        "",
+        (form.get("block_number") or "").strip(),
+        flags=re.I,
+    )
+    block_number = re.sub(r"\s+", "", block_number)[:12]
+    street_name = re.sub(r"\s+", " ", (form.get("street_name") or "").strip())[:120]
+    unit_number = re.sub(r"^#\s*", "", (form.get("unit_number") or "").strip())
+    unit_number = re.sub(r"\s+", "", unit_number)[:12]
+    postal_code = re.sub(r"\s+", "", (form.get("postal_code") or "").strip())
+    return block_number, street_name, unit_number, postal_code
+
+
+def address_form_error(block_number, street_name, unit_number, postal_code):
+    if not (block_number and street_name and unit_number):
+        return "Blk number, street name and unit number are required."
+    if not re.fullmatch(r"[A-Za-z0-9]{1,10}", block_number):
+        return "Enter a valid block number, for example 12 or 12A."
+    if not re.fullmatch(r"\d{1,3}-\d{1,4}[A-Za-z]?", unit_number):
+        return "Enter the unit number as level-unit, for example 04-21."
+    if postal_code and not re.fullmatch(r"\d{6}", postal_code):
+        return "Enter a 6-digit Singapore postal code, or leave it blank."
+    return ""
+
+
 def find_matching_profile(name, address):
     if not is_unknown(address):
-        profile = ElderlyProfile.query.filter_by(
-            address_key=normalise_key(address)
-        ).first()
+        profile = find_profile_by_address(address)
         if profile:
             return profile
     if not is_unknown(name):
@@ -199,7 +589,9 @@ def update_profile_from_report(
         profile.name_en = name_en
     if not is_unknown(address) and is_unknown(profile.address):
         profile.address = address
-        profile.address_key = normalise_key(address)
+        profile.address_key = address_match_key(address)
+    if not profile.postal_unit_key and not is_unknown(address):
+        profile.postal_unit_key = postal_unit_key(address) or None
     if not is_unknown(address_en) and is_unknown(profile.address_en):
         profile.address_en = address_en
     profile.concerns = merge_concerns(profile.concerns, concerns)
@@ -220,7 +612,8 @@ def ensure_profile_for_report(
             name_en=name_en if not is_unknown(name_en) else None,
             address=address if not is_unknown(address) else "Unknown",
             address_en=address_en if not is_unknown(address_en) else None,
-            address_key=normalise_key(address),
+            address_key=address_match_key(address),
+            postal_unit_key=postal_unit_key(address) or None,
             name_key=normalise_key(name),
             situation=(observation or "").strip(),
             concerns=merge_concerns([], concerns),
@@ -236,26 +629,12 @@ def ensure_profile_for_report(
     return profile
 
 
-def backfill_report_profiles():
-    pending = (
-        Report.query.filter(Report.profile_id.is_(None))
-        .order_by(Report.created_at.asc())
-        .all()
-    )
-    if not pending:
-        return
-    for report in pending:
-        profile = ensure_profile_for_report(
-            report.resident_name,
-            report.address,
-            report.concerns,
-            report.raw_text,
-            report.resident_name_en,
-            report.address_en,
-        )
-        if profile:
-            report.profile_id = profile.id
-    db.session.commit()
+def report_observation(report):
+    raw_text = report.raw_text or ""
+    marker = "\nObservation: "
+    if marker in raw_text:
+        return raw_text.split(marker, 1)[1].strip()
+    return raw_text.strip()
 
 
 def seed_organisations():
@@ -348,13 +727,23 @@ def report_form():
 def register_elderly():
     if request.method == "POST":
         name = (request.form.get("name") or "").strip()[:100]
-        address = (request.form.get("address") or "").strip()[:200]
         situation = (request.form.get("situation") or "").strip()[:3000]
-        if not (name and address and situation):
+        address_parts = parse_address_form(request.form)
+        address_error = address_form_error(*address_parts)
+        if address_error:
             return (
                 render_template(
                     "register_elderly.html",
-                    error="Please provide the resident's name, address and current situation.",
+                    error=address_error,
+                ),
+                400,
+            )
+        address = compose_address(*address_parts)
+        if not (name and situation):
+            return (
+                render_template(
+                    "register_elderly.html",
+                    error="Please provide the resident's name and current situation.",
                 ),
                 400,
             )
@@ -366,17 +755,18 @@ def register_elderly():
                 ),
                 400,
             )
+        address = with_auto_postal(address)
 
-        existing = ElderlyProfile.query.filter_by(
-            address_key=normalise_key(address)
-        ).first()
+        existing = find_profile_by_address(address)
         if existing:
             if is_unknown(existing.name):
                 existing.name = name
                 existing.name_key = normalise_key(name)
             if is_unknown(existing.address):
                 existing.address = address
-                existing.address_key = normalise_key(address)
+                existing.address_key = address_match_key(address)
+            if not existing.postal_unit_key:
+                existing.postal_unit_key = postal_unit_key(address) or None
             current = (existing.situation or "").strip()
             if situation.lower() not in current.lower():
                 existing.situation = f"{current}\n\n{situation}".strip()
@@ -387,7 +777,8 @@ def register_elderly():
         profile = ElderlyProfile(
             name=name,
             address=address,
-            address_key=normalise_key(address),
+            address_key=address_match_key(address),
+            postal_unit_key=postal_unit_key(address) or None,
             name_key=normalise_key(name),
             situation=situation,
             concerns=[],
@@ -558,6 +949,23 @@ def report_detail(report_id):
     return render_template("report_detail.html", report=report)
 
 
+@app.route("/reports/<int:report_id>/voice-note")
+@admin_only
+def report_voice_note(report_id):
+    report = db.get_or_404(Report, report_id)
+    filename = os.path.basename(report.voice_note_filename or "")
+    if not filename:
+        abort(404)
+    path = os.path.join(VOICE_NOTES_DIR, filename)
+    if not os.path.isfile(path):
+        abort(404)
+    return send_file(
+        path,
+        mimetype=report.voice_note_mime or "application/octet-stream",
+        conditional=True,
+    )
+
+
 @app.route("/cases")
 @admin_only
 def cases():
@@ -610,9 +1018,20 @@ def profile_detail(profile_id):
     return render_template("profile_detail.html", profile=profile, reports=items)
 
 
+@app.route("/profiles/<int:profile_id>/delete", methods=["POST"])
+@admin_only
+def delete_profile(profile_id):
+    profile = db.get_or_404(ElderlyProfile, profile_id)
+    Report.query.filter_by(profile_id=profile.id).update({Report.profile_id: None})
+    db.session.delete(profile)
+    db.session.commit()
+    return redirect(url_for("profiles", deleted=1))
+
+
 @app.route("/settings")
 @admin_only
 def settings():
+    ai_test = run_ai_connection_test()
     return render_template(
         "settings.html",
         db_backend=app.config["SQLALCHEMY_DATABASE_URI"].split(":", 1)[0],
@@ -620,6 +1039,8 @@ def settings():
         dashscope_base_url=os.getenv("DASHSCOPE_BASE_URL", "").strip() or "SDK default (China mainland)",
         total_reports=Report.query.count(),
         active_cases=Report.query.filter(Report.status.in_(ACTIVE_STATUSES)).count(),
+        ai_test=ai_test,
+        ai_test_line=ai_test_line(ai_test),
     )
 
 
@@ -627,7 +1048,21 @@ def settings():
 def submit_report():
     reporter = (request.form.get("reporter") or "").strip()[:100] or "Anonymous"
     resident = (request.form.get("resident_name") or "").strip()[:100]
-    address = (request.form.get("address") or "").strip()[:200]
+    address_parts = None
+    postal_code = ""
+    if any(
+        field in request.form
+        for field in ("block_number", "street_name", "unit_number", "postal_code")
+    ):
+        address_parts = parse_address_form(request.form)
+        address_error = address_form_error(*address_parts)
+        if address_error:
+            return jsonify({"error": address_error}), 400
+        address = compose_address(*address_parts)
+        postal_code = address_parts[3]
+    else:
+        address = (request.form.get("address") or "").strip()[:200]
+        postal_code = extract_postal_code(address)
     incident = (request.form.get("incident_time") or "").strip()[:100]
     text = (request.form.get("report_text") or "").strip()
     if not (resident and address and incident and text):
@@ -641,6 +1076,20 @@ def submit_report():
         )
     if len(text) > 5000:
         return jsonify({"error": "Observation must be 5,000 characters or fewer."}), 400
+    if address_parts and not postal_code:
+        postal_code = lookup_postal_code(address_parts[0], address_parts[1])
+        address = compose_address(
+            address_parts[0], address_parts[1], address_parts[2], postal_code
+        )
+
+    voice_upload = request.files.get("voice_note")
+    voice_filename = None
+    voice_mime = None
+    if voice_upload and voice_upload.filename:
+        try:
+            voice_filename, voice_mime = save_voice_note(voice_upload)
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
 
     raw_text = (
         f"Resident: {resident}\n"
@@ -651,6 +1100,7 @@ def submit_report():
     details, mode = analyse_report(raw_text, api_key())
     details["resident_name"] = resident
     details["address"] = address
+    details["postal_code"] = postal_code
     name_en = (details.get("resident_name_en") or "").strip()[:100]
     address_en = (details.get("address_en") or "").strip()[:200]
     if is_unknown(name_en):
@@ -659,9 +1109,6 @@ def submit_report():
         address_en = ""
     emergency = is_emergency(details["urgency_score"], details["concerns"], text)
     try:
-        profile = ensure_profile_for_report(
-            resident, address, details["concerns"], text, name_en, address_en
-        )
         report = Report(
             reporter_name=reporter,
             raw_text=raw_text,
@@ -675,21 +1122,27 @@ def submit_report():
             ai_reasoning=details["ai_reasoning"],
             source_language=details.get("source_language"),
             translated_text=details.get("english_translation"),
+            voice_note_filename=voice_filename,
+            voice_note_mime=voice_mime,
             status="Pending Review",
-            profile_id=profile.id if profile else None,
             created_at=utcnow(),
         )
         db.session.add(report)
         db.session.commit()
     except SQLAlchemyError:
         db.session.rollback()
+        remove_voice_note_file(voice_filename)
         return jsonify({"error": "The report could not be saved. Please try again."}), 500
+    except Exception:
+        db.session.rollback()
+        remove_voice_note_file(voice_filename)
+        raise
 
     return jsonify(
         {
             "success": True,
             "report_id": report.id,
-            "profile_id": profile.id if profile else None,
+            "profile_id": None,
             "mode": mode,
             "emergency": emergency,
             "data": details,
@@ -712,10 +1165,7 @@ def voice_note():
     if upload is None or not upload.filename:
         return jsonify({"error": "No voice note was uploaded."}), 400
 
-    mime = (upload.mimetype or "").split(";")[0].strip().lower()
-    extension = VOICE_MIME_EXTENSIONS.get(mime, "")
-    if not extension:
-        extension = os.path.splitext(upload.filename)[1].lower().lstrip(".")
+    extension = voice_upload_extension(upload)
     if extension not in ALLOWED_AUDIO_EXTENSIONS:
         return (
             jsonify(
@@ -732,7 +1182,7 @@ def voice_note():
     os.close(handle)
     try:
         upload.save(path)
-        if os.path.getsize(path) > 10 * 1024 * 1024:
+        if os.path.getsize(path) > MAX_AUDIO_BYTES:
             return jsonify({"error": "Recording is too large. Keep it under 10 MB."}), 413
 
         speech = transcribe_audio(path, api_key())
@@ -744,7 +1194,10 @@ def voice_note():
         except Exception:
             fields = {
                 "resident_name": "",
-                "address": "",
+                "block_number": "",
+                "street_name": "",
+                "unit_number": "",
+                "postal_code": "",
                 "incident_time": "",
                 "observation": speech["transcript"][:5000],
                 "source_language": speech["language"],
@@ -752,6 +1205,14 @@ def voice_note():
             }
         if fields.get("source_language") in (None, "", "Unknown"):
             fields["source_language"] = speech["language"]
+        if (
+            not fields.get("postal_code")
+            and fields.get("block_number")
+            and fields.get("street_name")
+        ):
+            fields["postal_code"] = lookup_postal_code(
+                fields["block_number"], fields["street_name"]
+            )
 
         return jsonify(
             {
@@ -761,7 +1222,10 @@ def voice_note():
                 "english_translation": fields["english_translation"],
                 "fields": {
                     "resident_name": fields["resident_name"],
-                    "address": fields["address"],
+                    "block_number": fields["block_number"],
+                    "street_name": fields["street_name"],
+                    "unit_number": fields["unit_number"],
+                    "postal_code": fields["postal_code"],
                     "incident_time": fields["incident_time"],
                     "observation": fields["observation"],
                 },
@@ -793,8 +1257,6 @@ def request_too_large(_error):
 @admin_only
 def assign_report(report_id):
     report = db.get_or_404(Report, report_id)
-    if report.status == "Resolved":
-        return jsonify({"error": "Resolved cases cannot be reassigned."}), 400
     if request.is_json:
         payload = request.get_json(silent=True) or {}
         raw_ids = payload.get("organisation_ids") or []
@@ -817,12 +1279,27 @@ def assign_report(report_id):
     )
     if len(organisations) != len(ids):
         return jsonify({"error": "One or more organisations were not found."}), 400
-    if report.status == "Pending Review" and not organisations:
+    if report.status in ("Pending Review", "Resolved") and not organisations:
         if request.is_json:
-            return jsonify({"error": "Select at least one organisation to confirm this report as a case."}), 400
+            if report.status == "Resolved":
+                message = "Select at least one organisation to revert this case to active cases."
+            else:
+                message = "Select at least one organisation to confirm this report as a case."
+            return jsonify({"error": message}), 400
         return redirect(url_for("report_detail", report_id=report.id))
     report.organisations = organisations
     report.status = "Assigned" if organisations else "Pending Review"
+    if report.status == "Assigned" and report.profile_id is None:
+        profile = ensure_profile_for_report(
+            report.resident_name,
+            report.address,
+            report.concerns,
+            report_observation(report),
+            report.resident_name_en,
+            report.address_en,
+        )
+        if profile:
+            report.profile_id = profile.id
     db.session.commit()
     if request.is_json:
         return jsonify(
@@ -914,17 +1391,16 @@ def update_status(report_id):
 @app.route("/api/test_ai")
 @admin_only
 def test_ai():
-    key = api_key()
-    if not key:
-        return jsonify(
-            {
-                "ok": False,
-                "mode": "demo",
-                "message": "No DASHSCOPE_API_KEY configured - the app is running in demo mode with local heuristics.",
-            }
-        )
-    ok, message = check_qwen(key)
-    return jsonify({"ok": ok, "mode": "qwen" if ok else "error", "message": message})
+    state = run_ai_connection_test()
+    return jsonify(
+        {
+            "ok": state["ok"],
+            "mode": state["mode"],
+            "message": state["message"],
+            "checked_at": state["checked_at"],
+            "line": ai_test_line(state),
+        }
+    )
 
 
 def ensure_schema():
@@ -942,6 +1418,10 @@ def ensure_schema():
         statements.append("ALTER TABLE reports ADD COLUMN resident_name_en VARCHAR(100)")
     if "address_en" not in columns:
         statements.append("ALTER TABLE reports ADD COLUMN address_en VARCHAR(200)")
+    if "voice_note_filename" not in columns:
+        statements.append("ALTER TABLE reports ADD COLUMN voice_note_filename VARCHAR(255)")
+    if "voice_note_mime" not in columns:
+        statements.append("ALTER TABLE reports ADD COLUMN voice_note_mime VARCHAR(100)")
 
     profile_columns = {
         column["name"]
@@ -951,10 +1431,30 @@ def ensure_schema():
         statements.append("ALTER TABLE elderly_profiles ADD COLUMN name_en VARCHAR(100)")
     if "address_en" not in profile_columns:
         statements.append("ALTER TABLE elderly_profiles ADD COLUMN address_en VARCHAR(200)")
-    if statements:
-        with db.engine.begin() as connection:
-            for statement in statements:
-                connection.execute(text(statement))
+    if "postal_unit_key" not in profile_columns:
+        statements.append(
+            "ALTER TABLE elderly_profiles ADD COLUMN postal_unit_key VARCHAR(40)"
+        )
+    with db.engine.begin() as connection:
+        for statement in statements:
+            connection.execute(text(statement))
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_elderly_profiles_postal_unit_key "
+                "ON elderly_profiles (postal_unit_key)"
+            )
+        )
+
+
+def backfill_postal_unit_keys():
+    changed = False
+    for profile in ElderlyProfile.query.all():
+        key = postal_unit_key(profile.address) or None
+        if key and profile.postal_unit_key != key:
+            profile.postal_unit_key = key
+            changed = True
+    if changed:
+        db.session.commit()
 
 
 def init_database():
@@ -963,10 +1463,11 @@ def init_database():
         ensure_schema()
         seed_demo_data()
         seed_organisations()
-        backfill_report_profiles()
+        backfill_postal_unit_keys()
 
 
 init_database()
+run_ai_connection_test()
 
 if __name__ == "__main__":
     app.run(

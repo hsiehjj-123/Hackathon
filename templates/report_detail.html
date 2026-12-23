@@ -52,6 +52,16 @@
       </div>
     </div>
 
+    {% if report.voice_note_filename %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="detail-label mb-2"><i class="bi bi-mic me-1"></i>Voice note</div>
+        <audio class="w-100" controls preload="none" src="{{ url_for('report_voice_note', report_id=report.id) }}"></audio>
+        <p class="small text-muted mt-2 mb-0">Original recording submitted with this report.</p>
+      </div>
+    </div>
+    {% endif %}
+
     {% if report.source_language %}
     <div class="card mb-3">
       <div class="card-body">
@@ -211,10 +221,23 @@
       <div class="card-body">
         <div class="detail-label mb-2">Actions</div>
         {% if report.status == 'Resolved' %}
-        <p class="small text-muted mb-0"><i class="bi bi-check2-circle me-1 text-success"></i>This case is resolved.</p>
+        <p class="small text-muted mb-3"><i class="bi bi-check2-circle me-1 text-success"></i>This case is resolved.</p>
+        <form method="post" action="{{ url_for('assign_report', report_id=report.id) }}" data-require-org-form data-require-org-error="Select at least one organisation to revert this case to active cases.">
+          <div class="detail-label mb-1">Revert to active cases</div>
+          <p class="small text-muted">Choose one, several or all organisations. This moves the report back to Active cases assigned to them.</p>
+          {% for organisation in organisations %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="organisation_ids" value="{{ organisation.id }}" id="detailOrg{{ organisation.id }}" {{ 'checked' if organisation in report.organisations }}>
+            <label class="form-check-label" for="detailOrg{{ organisation.id }}">{{ organisation.name }}</label>
+          </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-primary w-100 mt-3">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Revert to active cases
+          </button>
+        </form>
         {% else %}
-        <form method="post" action="{{ url_for('assign_report', report_id=report.id) }}"{% if report.status == 'Pending Review' %} data-confirm-assign-form{% endif %}>
-          <div class="detail-label mb-1">{% if report.status == 'Pending Review' %}Confirm as case and assign{% else %}Assign to organisations{% endif %}</div>
+        <form method="post" action="{{ url_for('assign_report', report_id=report.id) }}"{% if report.status == 'Pending Review' %} data-require-org-form data-require-org-error="Select at least one organisation to confirm this report as a case."{% endif %}>
+          <div class="detail-label mb-1">{% if report.status == 'Pending Review' %}Confirm and assign{% else %}Assign to organisations{% endif %}</div>
           <p class="small text-muted">{% if report.status == 'Pending Review' %}Choose one, several or all organisations. This confirms the report as an active case assigned to them.{% else %}Choose one, several or all organisations.{% endif %}</p>
           {% for organisation in organisations %}
           <div class="form-check">
@@ -223,7 +246,7 @@
           </div>
           {% endfor %}
           <button type="submit" class="btn btn-primary w-100 mt-3">
-            <i class="bi bi-person-check me-1"></i>{% if report.status == 'Pending Review' %}Confirm as case and assign{% else %}Save assignment{% endif %}
+            <i class="bi bi-person-check me-1"></i>{% if report.status == 'Pending Review' %}Confirm and assign{% else %}Save assignment{% endif %}
           </button>
         </form>
         <hr>
