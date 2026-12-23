@@ -1,6 +1,6 @@
 AI-assisted triage for elderly welfare reports. A coordinator (town council, neighbour, volunteer) submits an unstructured observation; Qwen extracts the resident, address, concerns and a 1-10 urgency score, and the dashboard ranks cases for human follow-up.
 
-
+<!-- abc -->
 
 Never commit `.env` or paste real keys into `.env.example`.
 
