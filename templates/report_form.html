@@ -11,10 +11,21 @@
 
 <div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
   <div>
-    <h1 class="h3 mb-1">Log a welfare report</h1>
+    <div class="tts-row tts-row-inline mb-1">
+      <h1 class="h3 mb-0" id="reportFormTitle">Log a report</h1>
+      <span class="tts-pair">
+        <button type="button" class="tts-btn" data-tts-target="reportFormTitle" data-tts-name="page title" aria-label="Listen to page title" aria-pressed="false" title="Listen" hidden>
+          <i class="bi bi-volume-up"></i>
+        </button>
+        <button type="button" class="tts-btn tts-lang-btn" data-tts-target="reportFormTitleZh" data-tts-lang="zh-CN" data-tts-name="page title in Mandarin Chinese" aria-label="Listen to page title in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden>
+          <i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span>
+        </button>
+      </span>
+    </div>
     <p class="text-muted mb-0">Provide us with any details you know. Qwen AI will assess urgency for the coordinator team.</p>
   </div>
 </div>
+<span id="reportFormTitleZh" hidden>记录报告</span>
 
 <div class="row g-3">
   <div class="col-lg-8">
@@ -24,7 +35,8 @@
           <div class="detail-label mb-0"><i class="bi bi-mic me-1"></i>Voice note</div>
           <span class="badge text-bg-light border" id="voiceStatus">Optional</span>
         </div>
-        <p class="small text-muted mb-3">Record in any language. Qwen will transcribe it, detect the language and fill in the fields below for you to review before submitting. The recording is saved with the report so coordinators can listen to it.</p>
+        <p class="small text-muted mb-3" id="reportVoiceHelp"><span id="reportVoiceHelpEn">Record a voice in any language. Please include the elderly resident's name. Their full address, remember to include, block number, street name, unit number and postal code. Tell us what you observed, any medical conditions the elderly has, or any information you think is important. Press the red button to start recording.</span><span class="tts-pair tts-inline-group"><button type="button" class="tts-btn" data-tts-target="reportVoiceHelpEn" data-tts-name="voice note instructions" aria-label="Listen to voice note instructions" aria-pressed="false" title="Listen" hidden><i class="bi bi-volume-up"></i></button><button type="button" class="tts-btn tts-lang-btn" data-tts-target="reportVoiceHelpZh" data-tts-lang="zh-CN" data-tts-name="voice note instructions in Mandarin" aria-label="Listen to voice note instructions in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden><i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span></button></span></p>
+        <span id="reportVoiceHelpZh" hidden>请用任何语言录制语音。请说出这位年长居民的名字，并提供他们的完整地址，记得包括楼号、街名、单位号和邮政编码。请告诉我们您观察到了什么、这位年长者有哪些健康状况，或任何您认为重要的信息。请按红色按钮开始录音。</span>
         <div class="d-flex flex-wrap align-items-center gap-2">
           <button type="button" class="btn btn-outline-danger" id="recordVoiceBtn">
             <i class="bi bi-mic-fill me-1"></i>Start recording
@@ -95,23 +107,27 @@
             <div class="col-md-6">
               <label for="incident_time" class="form-label">When did it happen?</label>
               <input type="datetime-local" class="form-control" id="incident_time" name="incident_time" required>
-              <div class="form-text">Your best estimate of when you noticed it, in local time.</div>
             </div>
-            <div class="col-12">
+            <div class="col-md-7 d-flex flex-column">
               <label for="report_text" class="form-label">What did you observe?</label>
-              <textarea class="form-control" id="report_text" name="report_text" rows="5" maxlength="5000" required
+              <textarea class="form-control flex-grow-1" id="report_text" name="report_text" rows="5" maxlength="5000" required
                         placeholder="e.g. I heard shouting and a cry for help from the unit. The corridor smells strongly and her newspapers have piled up for three days."></textarea>
-              <div class="form-text">Be specific about what you observe, provide any information that may be helpful.</div>
+            </div>
+            <div class="col-md-5">
+              <div class="report-tips h-100">
+                <div class="detail-label mb-2">What to include</div>
+                <ul class="small text-muted ps-3 mb-0">
+                  <li class="mb-1">Who the report is about and where they live.</li>
+                  <li class="mb-1">Any medical conditions the elderly has, such as dementia, impaired mobility, and chronic illnesses</li>
+                  <li class="mb-1">Specific signals: shouting, strong smells, inactivity, falls.</li>
+                </ul>
+              </div>
             </div>
           </div>
-          <div class="form-check my-3">
-            <input class="form-check-input" type="checkbox" id="consentCheck" name="consent">
-            <label class="form-check-label small" for="consentCheck">I confirm this report is made in the interest of the person's safety.</label>
-          </div>
-          <button type="submit" class="btn btn-primary w-100" id="submitReportBtn">
+          <button type="submit" class="btn btn-primary w-100 mt-3" id="submitReportBtn">
             <span class="spinner-border spinner-border-sm d-none me-2" id="submitSpinner" role="status" aria-hidden="true"></span>
             <i class="bi bi-magic me-1" id="submitIcon"></i>
-            <span id="submitLabel">Analyse report</span>
+            <span id="submitLabel">Submit report</span>
           </button>
         </form>
         <div id="reportResult" class="d-none mt-4"></div>
@@ -125,20 +141,10 @@
     </div>
   </div>
   <div class="col-lg-4">
-    <div class="card mb-3 border-danger-subtle">
+    <div class="card border-danger-subtle">
       <div class="card-body">
         <div class="detail-label mb-2 text-danger">Immediate danger?</div>
         <p class="small mb-0">If someone is in immediate danger, call <strong>995/999</strong> now. Do not wait for this report to be reviewed.</p>
-      </div>
-    </div>
-    <div class="card">
-      <div class="card-body">
-        <div class="detail-label mb-2">What to include</div>
-        <ul class="small text-muted ps-3 mb-0">
-          <li class="mb-1">Who the report is about and where they live.</li>
-          <li class="mb-1">Any medical conditions the elderly has, such as dementia, impaired mobility, and chronic illnesses</li>
-          <li class="mb-1">Specific signals: shouting, strong smells, inactivity, falls.</li>
-        </ul>
       </div>
     </div>
   </div>

@@ -503,7 +503,7 @@
       submitBtn.disabled = isLoading;
       spinner.classList.toggle("d-none", !isLoading);
       submitIcon.classList.toggle("d-none", isLoading);
-      submitLabel.textContent = isLoading ? "Analysing report…" : "Analyse report";
+      submitLabel.textContent = isLoading ? "Analysing report…" : "Submit report";
     }
 
     form.addEventListener("submit", function (event) {
@@ -800,5 +800,94 @@
           testAiBtn.innerHTML = original;
         });
     });
+  }
+
+  var ttsButtons = Array.prototype.slice.call(document.querySelectorAll("[data-tts-target]"));
+  var ttsSupported = "speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function";
+  if (ttsButtons.length && ttsSupported) {
+    var activeTtsButton = null;
+
+    var TTS_VOICE_PREFERENCES = {
+      en: ["en-sg", "en-gb", "en-us", "en"],
+      zh: ["zh-cn", "zh-hans", "cmn", "zh-sg", "zh-tw"]
+    };
+
+    function pickVoice(lang) {
+      var voices = window.speechSynthesis.getVoices() || [];
+      var wanted = (lang || "en-SG").replace("_", "-").toLowerCase();
+      var base = wanted.split("-")[0];
+      var preferred = TTS_VOICE_PREFERENCES[base] ? TTS_VOICE_PREFERENCES[base].slice() : [wanted, base];
+      if (preferred.indexOf(wanted) === -1) preferred.unshift(wanted);
+      for (var p = 0; p < preferred.length; p++) {
+        for (var v = 0; v < voices.length; v++) {
+          var voiceLang = (voices[v].lang || "").replace("_", "-").toLowerCase();
+          if (voiceLang === preferred[p] || voiceLang.indexOf(preferred[p] + "-") === 0) {
+            return voices[v];
+          }
+        }
+      }
+      return null;
+    }
+
+    function setTtsButtonState(button, speaking) {
+      button.classList.toggle("is-speaking", speaking);
+      button.setAttribute("aria-pressed", speaking ? "true" : "false");
+      var name = button.getAttribute("data-tts-name") || "text";
+      button.setAttribute("aria-label", (speaking ? "Stop reading " : "Listen to ") + name);
+      button.title = speaking ? "Stop" : "Listen";
+      var icon = button.querySelector("i");
+      if (icon) icon.className = speaking ? "bi bi-stop-fill" : "bi bi-volume-up";
+    }
+
+    function stopTts() {
+      var previous = activeTtsButton;
+      activeTtsButton = null;
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+      if (previous) setTtsButtonState(previous, false);
+    }
+
+    ttsButtons.forEach(function (button) {
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        if (activeTtsButton === button) {
+          stopTts();
+          return;
+        }
+        stopTts();
+        var target = document.getElementById(button.getAttribute("data-tts-target"));
+        var text = target ? (target.textContent || "").replace(/\s+/g, " ").trim() : "";
+        if (!text) return;
+        var utterance = new SpeechSynthesisUtterance(text);
+        var lang = button.getAttribute("data-tts-lang") || "en-SG";
+        var voice = pickVoice(lang);
+        if (voice) {
+          utterance.voice = voice;
+          utterance.lang = voice.lang;
+        } else {
+          utterance.lang = lang;
+        }
+        utterance.onend = function () {
+          if (activeTtsButton === button) {
+            activeTtsButton = null;
+            setTtsButtonState(button, false);
+          }
+        };
+        utterance.onerror = function (event) {
+          if (activeTtsButton !== button) return;
+          activeTtsButton = null;
+          setTtsButtonState(button, false);
+          if (event.error && event.error !== "canceled" && event.error !== "interrupted") {
+            showToast("Text-to-speech is unavailable on this device.", "danger");
+          }
+        };
+        activeTtsButton = button;
+        setTtsButtonState(button, true);
+        window.speechSynthesis.speak(utterance);
+      });
+    });
+
+    window.addEventListener("pagehide", stopTts);
   }
 })();

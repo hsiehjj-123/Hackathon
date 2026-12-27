@@ -4,14 +4,30 @@
 
 {% block content %}
 <div class="page-heading mb-4">
-  <h1 class="h3 mb-1">Report a neighbour in need</h1>
-  <p class="text-muted mb-0">
-    {% if mode == 'user' %}
-    You are in user mode. Submit a welfare report and Qwen AI will triage it for the coordinator team.
-    {% else %}
-    This is the community reporting page. Use the User switch in the sidebar for the simplified reporter view.
-    {% endif %}
-  </p>
+  <div class="tts-row tts-row-inline{{ ' mb-1' if mode != 'user' }}">
+    <h1 class="h3 mb-0 tts-text" id="userHomeTitle">Report a neighbour in need</h1>
+    <span class="tts-pair">
+      <button type="button" class="tts-btn" data-tts-target="userHomeTitle" data-tts-name="page title" aria-label="Listen to page title" aria-pressed="false" title="Listen" hidden>
+        <i class="bi bi-volume-up"></i>
+      </button>
+      <button type="button" class="tts-btn tts-lang-btn" data-tts-target="userHomeTitleZh" data-tts-lang="zh-CN" data-tts-name="page title in Mandarin Chinese" aria-label="Listen to page title in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden>
+        <i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span>
+      </button>
+    </span>
+  </div>
+  {% if mode != 'user' %}
+  <div class="tts-row">
+    <p class="text-muted mb-0 tts-text" id="userHomeIntro">This is the community reporting page. Use the User switch in the sidebar for the simplified reporter view.</p>
+    <span class="tts-pair">
+      <button type="button" class="tts-btn" data-tts-target="userHomeIntro" data-tts-name="introduction" aria-label="Listen to introduction" aria-pressed="false" title="Listen" hidden>
+        <i class="bi bi-volume-up"></i>
+      </button>
+      <button type="button" class="tts-btn tts-lang-btn" data-tts-target="userHomeIntroZh" data-tts-lang="zh-CN" data-tts-name="introduction in Mandarin Chinese" aria-label="Listen to introduction in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden>
+        <i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span>
+      </button>
+    </span>
+  </div>
+  {% endif %}
 </div>
 
 <div class="row g-3">
@@ -19,15 +35,45 @@
     <div class="card h-100">
       <div class="card-body p-4 p-lg-5 d-flex flex-column align-items-start">
         <span class="user-hero-icon mb-3"><i class="bi bi-plus-circle"></i></span>
-        <h2 class="h4 mb-2">Log a report or register an elderly resident</h2>
-        <p class="text-muted mb-4">Share what you observed, or register an elderly resident so future reports at the same address build a shared profile for coordinators.</p>
+        <div class="tts-row mb-2">
+          <h2 class="h4 mb-0 tts-text" id="userHomeOptionsHeading">Log a report or register an elderly resident</h2>
+          <span class="tts-pair">
+            <button type="button" class="tts-btn" data-tts-target="userHomeOptionsHeading" data-tts-name="options heading" aria-label="Listen to options heading" aria-pressed="false" title="Listen" hidden>
+              <i class="bi bi-volume-up"></i>
+            </button>
+            <button type="button" class="tts-btn tts-lang-btn" data-tts-target="userHomeOptionsHeadingZh" data-tts-lang="zh-CN" data-tts-name="options heading in Mandarin Chinese" aria-label="Listen to options heading in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden>
+              <i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span>
+            </button>
+          </span>
+        </div>
+        <p class="text-muted mb-4 user-home-description" id="userHomeOptionsText"><span id="userHomeOptionsTextEn">Share what you observed, or register an elderly resident so future reports at the same address build a shared profile for coordinators.</span><span class="tts-pair tts-inline-group"><button type="button" class="tts-btn" data-tts-target="userHomeOptionsTextEn" data-tts-name="options description" aria-label="Listen to options description" aria-pressed="false" title="Listen" hidden><i class="bi bi-volume-up"></i></button><button type="button" class="tts-btn tts-lang-btn" data-tts-target="userHomeOptionsTextZh" data-tts-lang="zh-CN" data-tts-name="options description in Mandarin Chinese" aria-label="Listen to options description in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden><i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span></button></span></p>
         <div class="d-flex flex-wrap gap-2">
-          <a class="btn btn-primary btn-lg" href="{{ url_for('report_form') }}">
-            <i class="bi bi-plus-circle me-1"></i>Log New Report
-          </a>
-          <a class="btn btn-outline-secondary btn-lg" href="{{ url_for('register_elderly') }}">
-            <i class="bi bi-person-plus me-1"></i>Register an Elderly
-          </a>
+          <div class="tts-action-group">
+            <a class="btn btn-primary btn-lg" id="logNewReportAction" href="{{ url_for('report_form') }}">
+              <i class="bi bi-plus-circle me-1"></i>Log New Report
+            </a>
+            <span class="tts-pair">
+              <button type="button" class="btn btn-outline-secondary btn-lg tts-icon-btn" data-tts-target="logNewReportAction" data-tts-name="Log New Report button" aria-label="Listen to Log New Report button" aria-pressed="false" title="Listen" hidden>
+                <i class="bi bi-volume-up"></i>
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-lg tts-icon-btn tts-lang-btn" data-tts-target="logNewReportActionZh" data-tts-lang="zh-CN" data-tts-name="Log New Report button in Mandarin Chinese" aria-label="Listen to Log New Report button in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden>
+                <i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span>
+              </button>
+            </span>
+          </div>
+          <div class="tts-action-group">
+            <a class="btn btn-outline-secondary btn-lg" id="registerElderlyAction" href="{{ url_for('register_elderly') }}">
+              <i class="bi bi-person-plus me-1"></i>Register an Elderly
+            </a>
+            <span class="tts-pair">
+              <button type="button" class="btn btn-outline-secondary btn-lg tts-icon-btn" data-tts-target="registerElderlyAction" data-tts-name="Register an Elderly button" aria-label="Listen to Register an Elderly button" aria-pressed="false" title="Listen" hidden>
+                <i class="bi bi-volume-up"></i>
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-lg tts-icon-btn tts-lang-btn" data-tts-target="registerElderlyActionZh" data-tts-lang="zh-CN" data-tts-name="Register an Elderly button in Mandarin Chinese" aria-label="Listen to Register an Elderly button in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden>
+                <i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span>
+              </button>
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -44,14 +90,15 @@
         </ol>
       </div>
     </div>
-    {% if mode == 'user' %}
-    <div class="card">
-      <div class="card-body">
-        <div class="detail-label mb-2">Need admin tools?</div>
-        <p class="small text-muted mb-0">Use the Admin switch in the sidebar to review reports, active cases and settings.</p>
-      </div>
-    </div>
-    {% endif %}
   </div>
 </div>
+
+<span id="userHomeTitleZh" hidden>为有需要的邻居报告情况</span>
+<span id="userHomeOptionsHeadingZh" hidden>记录报告或登记年长居民</span>
+<span id="userHomeOptionsTextZh" hidden>分享您观察到的情况，或登记年长居民，以便同一地址的后续报告为协调员建立共享档案。</span>
+<span id="logNewReportActionZh" hidden>记录新报告</span>
+<span id="registerElderlyActionZh" hidden>登记年长居民</span>
+{% if mode != 'user' %}
+<span id="userHomeIntroZh" hidden>这是社区报告页面。请使用侧边栏中的用户切换按钮进入简化的报告者视图。</span>
+{% endif %}
 {% endblock %}
