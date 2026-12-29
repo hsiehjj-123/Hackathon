@@ -3,66 +3,78 @@
 {% block title %}Log a report · Elderconnect{% endblock %}
 
 {% block content %}
+{% if mode == 'user' %}
+<div class="language-bar" data-page-title="reportPageTitle">
+  <div class="language-select-wrap">
+    <i class="bi bi-translate" aria-hidden="true"></i>
+    <label class="visually-hidden" for="languageSelect" data-i18n="languageLabel">Language</label>
+    <select id="languageSelect" class="form-select form-select-sm language-select">
+      <option value="en">English</option>
+      <option value="zh">Mandarin</option>
+      <option value="ms">Malay</option>
+      <option value="ta">Tamil</option>
+      <option value="yue">Cantonese (texts in Mandarin)</option>
+      <option value="nan">Hokkien (texts in Mandarin)</option>
+      <option value="teo">Teochew (texts in Mandarin)</option>
+    </select>
+  </div>
+  <span class="small text-muted" id="languageTtsNote" hidden></span>
+</div>
+{% endif %}
+
 <nav class="small text-muted mb-2" aria-label="Breadcrumb">
-  <a class="text-reset text-decoration-none" href="{{ url_for('index') if mode == 'admin' else url_for('user_home') }}">Home</a>
+  <a class="text-reset text-decoration-none" href="{{ url_for('index') if mode == 'admin' else url_for('user_home') }}" data-i18n="breadcrumbHome">Home</a>
   <i class="bi bi-chevron-right mx-1"></i>
-  <span>Log new report</span>
+  <span data-i18n="breadcrumbLogNewReport">Log new report</span>
 </nav>
 
 <div class="page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
   <div>
     <div class="tts-row tts-row-inline mb-1">
-      <h1 class="h3 mb-0" id="reportFormTitle">Log a report</h1>
-      <span class="tts-pair">
-        <button type="button" class="tts-btn" data-tts-target="reportFormTitle" data-tts-name="page title" aria-label="Listen to page title" aria-pressed="false" title="Listen" hidden>
-          <i class="bi bi-volume-up"></i>
-        </button>
-        <button type="button" class="tts-btn tts-lang-btn" data-tts-target="reportFormTitleZh" data-tts-lang="zh-CN" data-tts-name="page title in Mandarin Chinese" aria-label="Listen to page title in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden>
-          <i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span>
-        </button>
-      </span>
+      <h1 class="h3 mb-0" id="reportFormTitle" data-i18n="reportTitle">Log a report</h1>
+      <button type="button" class="tts-btn" data-tts-target="reportFormTitle" data-tts-name="page title" aria-label="Listen to page title" aria-pressed="false" title="Listen" hidden>
+        <i class="bi bi-volume-up"></i>
+      </button>
     </div>
-    <p class="text-muted mb-0">Provide us with any details you know. Qwen AI will assess urgency for the coordinator team.</p>
+    <p class="text-muted mb-0" data-i18n="reportSubtitle">Provide us with any details you know. Qwen AI will assess urgency for the coordinator team.</p>
   </div>
 </div>
-<span id="reportFormTitleZh" hidden>记录报告</span>
 
 <div class="row g-3">
   <div class="col-lg-8">
     <div class="card mb-3">
       <div class="card-body">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-          <div class="detail-label mb-0"><i class="bi bi-mic me-1"></i>Voice note</div>
-          <span class="badge text-bg-light border" id="voiceStatus">Optional</span>
+          <div class="detail-label mb-0"><i class="bi bi-mic me-1"></i><span data-i18n="voiceNoteLabel">Voice note</span></div>
+          <span class="badge text-bg-light border" id="voiceStatus"><span data-i18n="optionalLabel">Optional</span></span>
         </div>
-        <p class="small text-muted mb-3" id="reportVoiceHelp"><span id="reportVoiceHelpEn">Record a voice in any language. Please include the elderly resident's name. Their full address, remember to include, block number, street name, unit number and postal code. Tell us what you observed, any medical conditions the elderly has, or any information you think is important. Press the red button to start recording.</span><span class="tts-pair tts-inline-group"><button type="button" class="tts-btn" data-tts-target="reportVoiceHelpEn" data-tts-name="voice note instructions" aria-label="Listen to voice note instructions" aria-pressed="false" title="Listen" hidden><i class="bi bi-volume-up"></i></button><button type="button" class="tts-btn tts-lang-btn" data-tts-target="reportVoiceHelpZh" data-tts-lang="zh-CN" data-tts-name="voice note instructions in Mandarin" aria-label="Listen to voice note instructions in Mandarin Chinese" aria-pressed="false" title="Listen in Mandarin Chinese" hidden><i class="bi bi-volume-up"></i><span aria-hidden="true">中文</span></button></span></p>
-        <span id="reportVoiceHelpZh" hidden>请用任何语言录制语音。请说出这位年长居民的名字，并提供他们的完整地址，记得包括楼号、街名、单位号和邮政编码。请告诉我们您观察到了什么、这位年长者有哪些健康状况，或任何您认为重要的信息。请按红色按钮开始录音。</span>
+        <p class="small text-muted mb-3" id="reportVoiceHelp"><span id="reportVoiceHelpText" data-i18n="voiceHelp">Record a voice in any language. Please include the elderly resident's name. Their full address, remember to include, block number, street name, unit number and postal code. Tell us what you observed, any medical conditions the elderly has, or any information you think is important. Press the red button to start recording.</span><button type="button" class="tts-btn tts-inline-btn" data-tts-target="reportVoiceHelpText" data-tts-name="voice note instructions" aria-label="Listen to voice note instructions" aria-pressed="false" title="Listen" hidden><i class="bi bi-volume-up"></i></button></p>
         <div class="d-flex flex-wrap align-items-center gap-2">
           <button type="button" class="btn btn-outline-danger" id="recordVoiceBtn">
-            <i class="bi bi-mic-fill me-1"></i>Start recording
+            <i class="bi bi-mic-fill me-1"></i><span data-i18n="startRecording">Start recording</span>
           </button>
           <button type="button" class="btn btn-outline-secondary d-none" id="stopVoiceBtn">
-            <i class="bi bi-stop-fill me-1"></i>Stop recording
+            <i class="bi bi-stop-fill me-1"></i><span data-i18n="stopRecording">Stop recording</span>
           </button>
           <span class="small text-muted d-none" id="voiceTimer">0:00</span>
-          <span class="small text-muted" id="voiceHint">Up to 2 minutes.</span>
+          <span class="small text-muted" id="voiceHint"><span data-i18n="upToTwoMinutes">Up to 2 minutes.</span></span>
         </div>
         <audio id="voicePlayback" class="w-100 mt-3 d-none" controls></audio>
         <div class="d-flex flex-wrap gap-2 mt-3 d-none" id="voiceActions">
           <button type="button" class="btn btn-primary" id="transcribeVoiceBtn">
             <span class="spinner-border spinner-border-sm d-none me-2" id="transcribeSpinner" role="status" aria-hidden="true"></span>
             <i class="bi bi-stars me-1" id="transcribeIcon"></i>
-            <span id="transcribeLabel">Transcribe &amp; fill fields</span>
+            <span id="transcribeLabel"><span data-i18n="transcribeButton">Transcribe &amp; fill fields</span></span>
           </button>
-          <button type="button" class="btn btn-outline-secondary" id="discardVoiceBtn">Discard</button>
+          <button type="button" class="btn btn-outline-secondary" id="discardVoiceBtn" data-i18n="discardButton">Discard</button>
         </div>
         <div class="alert alert-danger small mt-3 mb-0 d-none" id="voiceAlert" role="alert"></div>
         <div class="mt-3 d-none" id="voiceResult">
-          <div class="detail-label mb-1">Transcript</div>
+          <div class="detail-label mb-1" data-i18n="transcriptLabel">Transcript</div>
           <div class="reasoning-box small" id="voiceTranscript"></div>
-          <div class="small mt-2">Detected language: <span class="fw-semibold" id="voiceLanguage">Unknown</span></div>
+          <div class="small mt-2"><span data-i18n="detectedLanguage">Detected language:</span> <span class="fw-semibold" id="voiceLanguage"><span data-i18n="unknownLabel">Unknown</span></span></div>
           <div class="mt-2 d-none" id="voiceTranslationWrap">
-            <div class="detail-label mb-1">English translation</div>
+            <div class="detail-label mb-1" data-i18n="englishTranslation">English translation</div>
             <div class="reasoning-box small" id="voiceTranslation"></div>
           </div>
         </div>
@@ -75,51 +87,51 @@
         <form id="reportForm" action="{{ url_for('submit_report') }}" method="POST">
           <div class="row g-3">
             <div class="col-12">
-              <label for="resident_name" class="form-label">Resident's name</label>
-              <input type="text" class="form-control" id="resident_name" name="resident_name" maxlength="100" placeholder="e.g. Mdm Lim Siew Lan" required>
+              <label for="resident_name" class="form-label" data-i18n="residentNameLabel">Resident's name</label>
+              <input type="text" class="form-control" id="resident_name" name="resident_name" maxlength="100" placeholder="e.g. Mdm Lim Siew Lan" data-i18n-placeholder="residentNamePlaceholder" required>
             </div>
             <div class="col-12">
               <div class="row g-3">
                 <div class="col-md-4">
-                  <label for="block_number" class="form-label">Blk Number</label>
-                  <input type="text" class="form-control" id="block_number" name="block_number" maxlength="12" placeholder="e.g. 12" required>
+                  <label for="block_number" class="form-label" data-i18n="blockLabel">Blk Number</label>
+                  <input type="text" class="form-control" id="block_number" name="block_number" maxlength="12" placeholder="e.g. 12" data-i18n-placeholder="blockPlaceholder" required>
                 </div>
                 <div class="col-md-8">
-                  <label for="street_name" class="form-label">Street Name</label>
-                  <input type="text" class="form-control" id="street_name" name="street_name" maxlength="120" placeholder="e.g. Bedok North Ave 3" required>
+                  <label for="street_name" class="form-label" data-i18n="streetLabel">Street Name</label>
+                  <input type="text" class="form-control" id="street_name" name="street_name" maxlength="120" placeholder="e.g. Bedok North Ave 3" data-i18n-placeholder="streetPlaceholder" required>
                 </div>
                 <div class="col-md-6">
-                  <label for="unit_number" class="form-label">Unit Number</label>
+                  <label for="unit_number" class="form-label" data-i18n="unitLabel">Unit Number</label>
                   <div class="input-group">
                     <span class="input-group-text">#</span>
-                    <input type="text" class="form-control" id="unit_number" name="unit_number" maxlength="10" placeholder="e.g. 04-21" pattern="#?[0-9]{1,3}-[0-9]{1,4}[A-Za-z]?" title="Enter the unit number as level-unit, for example 04-21" required>
+                    <input type="text" class="form-control" id="unit_number" name="unit_number" maxlength="10" placeholder="e.g. 04-21" data-i18n-placeholder="unitPlaceholder" pattern="#?[0-9]{1,3}-[0-9]{1,4}[A-Za-z]?" title="Enter the unit number as level-unit, for example 04-21" data-i18n-title="unitPatternTitle" required>
                   </div>
                 </div>
                 <div class="col-md-6">
-                  <label for="postal_code" class="form-label">Postal Code</label>
-                  <input type="text" class="form-control" id="postal_code" name="postal_code" maxlength="6" inputmode="numeric" placeholder="e.g. 460012" pattern="[0-9]{6}" title="Enter the 6-digit Singapore postal code">
+                  <label for="postal_code" class="form-label" data-i18n="postalLabel">Postal Code</label>
+                  <input type="text" class="form-control" id="postal_code" name="postal_code" maxlength="6" inputmode="numeric" placeholder="e.g. 460012" data-i18n-placeholder="postalPlaceholder" pattern="[0-9]{6}" title="Enter the 6-digit Singapore postal code" data-i18n-title="postalPatternTitle">
                 </div>
                 <div class="col-12">
-                  <div class="form-text">Please fill in all 4 fields. Example: Blk 12 Bedok North Ave 3 #04-21 Singapore 460012. This helps match the report to the right elderly profile.</div>
+                  <div class="form-text" data-i18n="addressHelp">Please fill in all 4 fields. Example: Blk 12 Bedok North Ave 3 #04-21 Singapore 460012. This helps match the report to the right elderly profile.</div>
                 </div>
               </div>
             </div>
             <div class="col-md-6">
-              <label for="incident_time" class="form-label">When did it happen?</label>
+              <label for="incident_time" class="form-label" data-i18n="incidentTimeLabel">When did it happen?</label>
               <input type="datetime-local" class="form-control" id="incident_time" name="incident_time" required>
             </div>
             <div class="col-md-7 d-flex flex-column">
-              <label for="report_text" class="form-label">What did you observe?</label>
+              <label for="report_text" class="form-label" data-i18n="reportTextLabel">What did you observe?</label>
               <textarea class="form-control flex-grow-1" id="report_text" name="report_text" rows="5" maxlength="5000" required
-                        placeholder="e.g. I heard shouting and a cry for help from the unit. The corridor smells strongly and her newspapers have piled up for three days."></textarea>
+                        placeholder="e.g. I heard shouting and a cry for help from the unit. The corridor smells strongly and her newspapers have piled up for three days." data-i18n-placeholder="reportTextPlaceholder"></textarea>
             </div>
             <div class="col-md-5">
               <div class="report-tips h-100">
-                <div class="detail-label mb-2">What to include</div>
+                <div class="detail-label mb-2" data-i18n="whatToInclude">What to include</div>
                 <ul class="small text-muted ps-3 mb-0">
-                  <li class="mb-1">Who the report is about and where they live.</li>
-                  <li class="mb-1">Any medical conditions the elderly has, such as dementia, impaired mobility, and chronic illnesses</li>
-                  <li class="mb-1">Specific signals: shouting, strong smells, inactivity, falls.</li>
+                  <li class="mb-1" data-i18n="includeWho">Who the report is about and where they live.</li>
+                  <li class="mb-1" data-i18n="includeConditions">Any medical conditions the elderly has, such as dementia, impaired mobility, and chronic illnesses</li>
+                  <li class="mb-1" data-i18n="includeSignals">Specific signals: shouting, strong smells, inactivity, falls.</li>
                 </ul>
               </div>
             </div>
@@ -127,12 +139,12 @@
           <button type="submit" class="btn btn-primary w-100 mt-3" id="submitReportBtn">
             <span class="spinner-border spinner-border-sm d-none me-2" id="submitSpinner" role="status" aria-hidden="true"></span>
             <i class="bi bi-magic me-1" id="submitIcon"></i>
-            <span id="submitLabel">Submit report</span>
+            <span id="submitLabel"><span data-i18n="submitReport">Submit report</span></span>
           </button>
         </form>
         <div id="reportResult" class="d-none mt-4"></div>
         <div class="d-none mt-3 d-flex flex-wrap gap-2" id="reportFooter">
-          <a class="btn btn-outline-secondary" href="{{ url_for('report_form') }}">Submit another report</a>
+          <a class="btn btn-outline-secondary" href="{{ url_for('report_form') }}"><span data-i18n="submitAnother">Submit another report</span></a>
           {% if mode == 'admin' %}
           <a class="btn btn-outline-primary" href="{{ url_for('index') }}">Back to dashboard</a>
           {% endif %}
@@ -143,8 +155,8 @@
   <div class="col-lg-4">
     <div class="card border-danger-subtle">
       <div class="card-body">
-        <div class="detail-label mb-2 text-danger">Immediate danger?</div>
-        <p class="small mb-0">If someone is in immediate danger, call <strong>995/999</strong> now. Do not wait for this report to be reviewed.</p>
+        <div class="detail-label mb-2 text-danger" data-i18n="immediateDanger">Immediate danger?</div>
+        <p class="small mb-0"><span data-i18n="dangerBefore">If someone is in immediate danger, call </span><strong>995/999</strong><span data-i18n="dangerAfter"> now. Do not wait for this report to be reviewed.</span></p>
       </div>
     </div>
   </div>
@@ -155,18 +167,18 @@
     <div class="modal-content">
       <div class="modal-header bg-danger text-white">
         <h2 class="modal-title h5" id="emergencyModalLabel">
-          <i class="bi bi-exclamation-octagon me-1"></i>Possible emergency
+          <i class="bi bi-exclamation-octagon me-1"></i><span data-i18n="possibleEmergency">Possible emergency</span>
         </h2>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
-        <p class="fw-semibold">This report may describe a life-threatening emergency.</p>
-        <p class="mb-2">If someone is in immediate danger, call <strong>995</strong> for an emergency ambulance now. Do not wait for a coordinator to respond.</p>
-        <p class="small text-muted mb-0">Your report has been saved so the coordinator team can follow up.</p>
+        <p class="fw-semibold" data-i18n="emergencyLead">This report may describe a life-threatening emergency.</p>
+        <p class="mb-2"><span data-i18n="emergencyCallBefore">If someone is in immediate danger, call </span><strong>995</strong><span data-i18n="emergencyCallAfter"> for an emergency ambulance now. Do not wait for a coordinator to respond.</span></p>
+        <p class="small text-muted mb-0" data-i18n="emergencySaved">Your report has been saved so the coordinator team can follow up.</p>
       </div>
       <div class="modal-footer">
-        <a class="btn btn-danger" href="tel:995"><i class="bi bi-telephone-fill me-1"></i>Call 995</a>
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">I understand</button>
+        <a class="btn btn-danger" href="tel:995"><i class="bi bi-telephone-fill me-1"></i><span data-i18n="call995">Call 995</span></a>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" data-i18n="understandButton">I understand</button>
       </div>
     </div>
   </div>
